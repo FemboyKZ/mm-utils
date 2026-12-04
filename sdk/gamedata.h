@@ -5,30 +5,10 @@
 #include "sdk/sigscan.h"
 #include "utils/log.h"
 
-#include <map>
-#include <string>
-
 class IGameEventManager2;
 
 namespace mmu
 {
-	// Named offsets loaded from a KV1 gamedata file, resolved per platform:
-	//   "GameData" { "Offsets" { "OffsetName" { "windows" "88" "linux" "80" } } }
-	class GameData
-	{
-	public:
-		// Load gamedata from a KV1 file. Returns true on success.
-		bool Load(const char *path);
-
-		// Get a named offset for the current platform. Returns -1 if not found.
-		int GetOffset(const char *name) const;
-
-		void SetOffset(const std::string &name, int value);
-
-	private:
-		std::map<std::string, int> m_offsets;
-	};
-
 	// Sourced from the CS2Fixes and cs2kz-metamod gamedata files:
 	//   https://github.com/Source2ZE/CS2Fixes/blob/dev/gamedata/cs2fixes.jsonc
 	//   https://github.com/KZGlobalTeam/cs2kz-metamod/blob/master/gamedata/cs2kz-core.games.txt

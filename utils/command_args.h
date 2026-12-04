@@ -240,9 +240,14 @@ namespace mmu
 		}
 		std::replace(text.begin(), text.end(), ',', '.');
 		char *end = nullptr;
-		value = std::strtod(text.c_str(), &end);
+		const double parsed = std::strtod(text.c_str(), &end);
 		// strtod reads "nan" and "inf" too, and std::clamp lets a NaN through.
-		return *end == '\0' && std::isfinite(value);
+		if (*end != '\0' || !std::isfinite(parsed))
+		{
+			return false;
+		}
+		value = parsed;
+		return true;
 	}
 } // namespace mmu
 

@@ -247,7 +247,10 @@ namespace mmu
 
 		void SetRetentionDays(int days)
 		{
-			g_setup.retentionDays = days;
+			{
+				std::lock_guard<std::mutex> lock(g_fileMutex);
+				g_setup.retentionDays = days;
+			}
 			PurgeOldLogs();
 		}
 

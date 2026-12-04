@@ -163,13 +163,18 @@ namespace schema
 	schema::Collection<type> fieldName() \
 	{ \
 		static constexpr uint32_t fieldHash = FNV1a(#fieldName); \
+		static const CSchemaType_Atomic_CollectionOfT *collection = nullptr; \
 		const int16_t offset = fieldName##_Offset(); \
 		if (offset <= 0) \
 		{ \
 			return schema::Collection<type>(nullptr, nullptr); \
 		} \
+		if (!collection) \
+		{ \
+			collection = schema::GetCollectionType(m_className, m_classNameHash, #fieldName, fieldHash); \
+		} \
 		void *field = reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(this) + offset); \
-		return schema::Collection<type>(field, schema::GetCollectionType(m_className, m_classNameHash, #fieldName, fieldHash)); \
+		return schema::Collection<type>(field, collection); \
 	}
 
 #endif // _INCLUDE_MMU_SCHEMA_H_

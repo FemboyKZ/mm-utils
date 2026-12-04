@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <string>
+#include <utility>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -55,6 +56,28 @@ namespace
 		}
 		return true;
 	}
+
+#ifdef _WIN32
+	// `base` gets the HMODULE, which is the image base.
+	const IMAGE_NT_HEADERS *ModuleHeaders(const void *knownAddress, uint8_t *&base)
+	{
+		HMODULE hModule = nullptr;
+		if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+								static_cast<LPCSTR>(knownAddress), &hModule)
+			|| !hModule)
+		{
+			return nullptr;
+		}
+		base = reinterpret_cast<uint8_t *>(hModule);
+		const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+		if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+		{
+			return nullptr;
+		}
+		const auto *nt = reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
+		return nt->Signature == IMAGE_NT_SIGNATURE ? nt : nullptr;
+	}
+#endif
 } // namespace
 
 namespace sig
@@ -62,29 +85,13 @@ namespace sig
 #ifdef _WIN32
 	bool GetModuleRange(const void *knownAddress, void *&outBase, size_t &outSize)
 	{
-		HMODULE hModule = nullptr;
-		if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-								static_cast<LPCSTR>(knownAddress), &hModule)
-			|| !hModule)
+		uint8_t *base = nullptr;
+		const IMAGE_NT_HEADERS *nt = ModuleHeaders(knownAddress, base);
+		if (!nt)
 		{
 			return false;
 		}
-
-		// HMODULE is the image base.
-		// Read SizeOfImage straight from the PE headers so we don't need to link psapi.
 		// The PE image is one contiguous mapping, so scanning the whole range is safe.
-		auto *base = reinterpret_cast<uint8_t *>(hModule);
-		auto *dos = reinterpret_cast<IMAGE_DOS_HEADER *>(base);
-		if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-		{
-			return false;
-		}
-		auto *nt = reinterpret_cast<IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
-		if (nt->Signature != IMAGE_NT_SIGNATURE)
-		{
-			return false;
-		}
-
 		outBase = base;
 		outSize = nt->OptionalHeader.SizeOfImage;
 		return true;
@@ -92,27 +99,14 @@ namespace sig
 
 	bool GetModuleSection(const void *knownAddress, const char *name, void *&outBase, size_t &outSize)
 	{
-		HMODULE hModule = nullptr;
-		if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-								static_cast<LPCSTR>(knownAddress), &hModule)
-			|| !hModule)
+		uint8_t *base = nullptr;
+		const IMAGE_NT_HEADERS *nt = ModuleHeaders(knownAddress, base);
+		if (!nt)
 		{
 			return false;
 		}
 
-		auto *base = reinterpret_cast<uint8_t *>(hModule);
-		auto *dos = reinterpret_cast<IMAGE_DOS_HEADER *>(base);
-		if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-		{
-			return false;
-		}
-		auto *nt = reinterpret_cast<IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
-		if (nt->Signature != IMAGE_NT_SIGNATURE)
-		{
-			return false;
-		}
-
-		IMAGE_SECTION_HEADER *sections = IMAGE_FIRST_SECTION(nt);
+		const IMAGE_SECTION_HEADER *sections = IMAGE_FIRST_SECTION(nt);
 		for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
 		{
 			// Section names are a fixed 8 bytes, NUL terminated only when shorter than that.
@@ -123,8 +117,9 @@ namespace sig
 				continue;
 			}
 
+			// The raw size leaves out zero-initialised statics.
 			outBase = base + sections[i].VirtualAddress;
-			outSize = sections[i].SizeOfRawData;
+			outSize = sections[i].Misc.VirtualSize;
 			return true;
 		}
 		return false;
@@ -142,34 +137,38 @@ namespace sig
 
 		// MSVC RTTI: a .data type descriptor holds the decorated name,
 		// and the slot before a vtable points at a complete object locator naming that descriptor by RVA.
-		const std::string decorated = std::string(".?AV") + className + "@@";
-		const uint8_t *descriptorName = FindBytes(static_cast<const uint8_t *>(dataBase), dataSize, decorated.c_str(), decorated.size() + 1, nullptr);
-		if (!descriptorName || descriptorName < static_cast<const uint8_t *>(dataBase) + 0x10)
-		{
-			return nullptr;
-		}
-
-		const uint32_t descriptorRva = static_cast<uint32_t>((descriptorName - 0x10) - static_cast<const uint8_t *>(moduleBase));
-
+		// .?AV for a class, .?AU for a struct.
 		const auto *rdata = static_cast<const uint8_t *>(rdataBase);
-		for (const uint8_t *ref = FindBytes(rdata, rdataSize, &descriptorRva, sizeof(descriptorRva), nullptr); ref;
-			 ref = FindBytes(rdata, rdataSize, &descriptorRva, sizeof(descriptorRva), ref + 1))
+		for (const char *prefix : {".?AV", ".?AU"})
 		{
-			if (ref < rdata + 0xC)
-			{
-				continue;
-			}
-			// Signature is always 1 on x64, and a base offset of 0 picks the primary vtable's locator.
-			if (*reinterpret_cast<const int32_t *>(ref - 0xC) != 1 || *reinterpret_cast<const int32_t *>(ref - 0x8) != 0)
+			const std::string decorated = std::string(prefix) + className + "@@";
+			const uint8_t *descriptorName =
+				FindBytes(static_cast<const uint8_t *>(dataBase), dataSize, decorated.c_str(), decorated.size() + 1, nullptr);
+			if (!descriptorName || descriptorName < static_cast<const uint8_t *>(dataBase) + 0x10)
 			{
 				continue;
 			}
 
-			const void *locator = ref - 0xC;
-			const uint8_t *slot = FindBytes(rdata, rdataSize, &locator, sizeof(locator), nullptr);
-			if (slot)
+			const uint32_t descriptorRva = static_cast<uint32_t>((descriptorName - 0x10) - static_cast<const uint8_t *>(moduleBase));
+			for (const uint8_t *ref = FindBytes(rdata, rdataSize, &descriptorRva, sizeof(descriptorRva), nullptr); ref;
+				 ref = FindBytes(rdata, rdataSize, &descriptorRva, sizeof(descriptorRva), ref + 1))
 			{
-				return const_cast<uint8_t *>(slot + sizeof(void *));
+				if (ref < rdata + 0xC)
+				{
+					continue;
+				}
+				// Signature is always 1 on x64, and a base offset of 0 picks the primary vtable's locator.
+				if (*reinterpret_cast<const int32_t *>(ref - 0xC) != 1 || *reinterpret_cast<const int32_t *>(ref - 0x8) != 0)
+				{
+					continue;
+				}
+
+				const void *locator = ref - 0xC;
+				const uint8_t *slot = FindBytes(rdata, rdataSize, &locator, sizeof(locator), nullptr);
+				if (slot)
+				{
+					return const_cast<uint8_t *>(slot + sizeof(void *));
+				}
 			}
 		}
 		return nullptr;
@@ -177,29 +176,15 @@ namespace sig
 
 	void *FindObjectByVTable(const void *knownAddress, const void *vtable)
 	{
-		HMODULE hModule = nullptr;
-		if (!vtable
-			|| !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-								   static_cast<LPCSTR>(knownAddress), &hModule)
-			|| !hModule)
-		{
-			return nullptr;
-		}
-
-		auto *base = reinterpret_cast<uint8_t *>(hModule);
-		auto *dos = reinterpret_cast<IMAGE_DOS_HEADER *>(base);
-		if (dos->e_magic != IMAGE_DOS_SIGNATURE)
-		{
-			return nullptr;
-		}
-		auto *nt = reinterpret_cast<IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
-		if (nt->Signature != IMAGE_NT_SIGNATURE)
+		uint8_t *base = nullptr;
+		const IMAGE_NT_HEADERS *nt = vtable ? ModuleHeaders(knownAddress, base) : nullptr;
+		if (!nt)
 		{
 			return nullptr;
 		}
 
 		const uint8_t *found = nullptr;
-		IMAGE_SECTION_HEADER *sections = IMAGE_FIRST_SECTION(nt);
+		const IMAGE_SECTION_HEADER *sections = IMAGE_FIRST_SECTION(nt);
 		for (int i = 0; i < nt->FileHeader.NumberOfSections; i++)
 		{
 			// The virtual size, since zero-initialised statics sit past the section's raw data.
@@ -301,8 +286,14 @@ namespace sig
 
 		// Itanium ABI: the typeinfo name is length prefixed, typeinfo points at it,
 		// and a vtable stores [offset-to-top][typeinfo*] right before its first virtual function.
+		// Only a hit that starts a string: "P17Name" names a pointer's typeinfo.
 		const std::string mangled = std::to_string(strlen(className)) + className;
-		const uint8_t *typeName = FindBytes(static_cast<const uint8_t *>(rodataBase), rodataSize, mangled.c_str(), mangled.size() + 1, nullptr);
+		const auto *rodata = static_cast<const uint8_t *>(rodataBase);
+		const uint8_t *typeName = FindBytes(rodata, rodataSize, mangled.c_str(), mangled.size() + 1, nullptr);
+		while (typeName && typeName > rodata && typeName[-1] != '\0')
+		{
+			typeName = FindBytes(rodata, rodataSize, mangled.c_str(), mangled.size() + 1, typeName + 1);
+		}
 		if (!typeName)
 		{
 			return nullptr;
@@ -316,15 +307,12 @@ namespace sig
 		const void *typeInfo = nameRef - sizeof(void *);
 
 		// Relocated vtables land in either half of .data.rel.ro depending on the link.
-		for (const char *sectionName : {".data.rel.ro", ".data.rel.ro.local"})
+		void *localBase = nullptr;
+		size_t localSize = 0;
+		GetModuleSection(knownAddress, ".data.rel.ro.local", localBase, localSize);
+		const std::pair<void *, size_t> sections[] = {{relBase, relSize}, {localBase, localSize}};
+		for (const auto &[base, size] : sections)
 		{
-			void *base = nullptr;
-			size_t size = 0;
-			if (!GetModuleSection(knownAddress, sectionName, base, size))
-			{
-				continue;
-			}
-
 			const auto *bytes = static_cast<const uint8_t *>(base);
 			for (const uint8_t *ref = FindBytes(bytes, size, &typeInfo, sizeof(typeInfo), nullptr); ref;
 				 ref = FindBytes(bytes, size, &typeInfo, sizeof(typeInfo), ref + 1))

@@ -86,7 +86,8 @@ namespace mmu
 
 	private:
 		std::string Translate(int slot, const char *phrase) const;
-		void ComposeChatLine(char *dst, size_t dstlen, const char *text, bool addPrefix) const;
+		std::string ComposeChatLine(const char *text, bool addPrefix) const;
+		std::string Tagged(const std::string &text) const;
 		void ServerConsole(const char *text) const;
 		void SendPrefixedToSlot(int slot, const char *text, bool addPrefix);
 

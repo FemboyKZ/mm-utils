@@ -107,7 +107,7 @@ namespace mmu
 				m_conn->Destroy();
 				m_conn = nullptr;
 				m_connected = false;
-				m_pending.clear();
+				FailPending();
 			}
 
 			m_params = params;
@@ -264,6 +264,12 @@ namespace mmu
 			m_connecting = false;
 			m_retryAt = 0.0;
 			// sql_mm deleted them unanswered.
+			FailPending();
+		}
+
+		void Connection::FailPending()
+		{
+			// Swapped out first, a callback can send another query.
 			std::deque<PendingQuery> pending;
 			pending.swap(m_pending);
 			for (PendingQuery &query : pending)
@@ -319,9 +325,19 @@ namespace mmu
 			va_copy(sizing, args);
 			const int length = vsnprintf(nullptr, 0, fmt, sizing);
 			va_end(sizing);
+			if (length < 0)
+			{
+				va_end(args);
+				MMU_LOG_ERROR("Query not sent, its format string is malformed: %s\n", fmt);
+				if (cb)
+				{
+					cb(nullptr);
+				}
+				return;
+			}
 
 			// Sized to fit: a query cut short would still be sent.
-			std::string query(length > 0 ? length : 0, '\0');
+			std::string query(length, '\0');
 			vsnprintf(query.data(), query.size() + 1, fmt, args);
 			va_end(args);
 			Query(query.c_str(), cb);

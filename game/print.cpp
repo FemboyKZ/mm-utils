@@ -15,8 +15,10 @@
 #include <shareddefs.h>
 #include <usermessages.pb.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 extern INetworkServerService *g_pNetworkServerService;
 
@@ -142,18 +144,45 @@ namespace mmu
 		g_pEngine->ClientPrintf(CPlayerSlot(slot), text);
 	}
 
-	void StripChatColors(const char *src, char *dst, size_t dstlen)
+	// Consumes `args`.
+	static std::string FormatV(const char *fmt, va_list args)
 	{
-		char *out = dst;
-		for (; *src && out < dst + dstlen - 1; src++)
+		va_list sizing;
+		va_copy(sizing, args);
+		const int length = vsnprintf(nullptr, 0, fmt, sizing);
+		va_end(sizing);
+		if (length <= 0)
 		{
-			unsigned char c = (unsigned char)*src;
-			if (c < 0x01 || c > 0x10)
+			return {};
+		}
+		std::string out(length, ' ');
+		vsnprintf(out.data(), out.size() + 1, fmt, args);
+		return out;
+	}
+
+	static std::string Stripped(const char *text)
+	{
+		std::string out;
+		for (; *text; text++)
+		{
+			if (static_cast<unsigned char>(*text) > 0x10)
 			{
-				*out++ = *src;
+				out += *text;
 			}
 		}
-		*out = '\0';
+		return out;
+	}
+
+	void StripChatColors(const char *src, char *dst, size_t dstlen)
+	{
+		if (dstlen == 0)
+		{
+			return;
+		}
+		const std::string stripped = Stripped(src);
+		const size_t length = std::min(stripped.size(), dstlen - 1);
+		memcpy(dst, stripped.data(), length);
+		dst[length] = '\0';
 	}
 
 	void ChatPrinter::Configure(const Setup &setup)
@@ -170,75 +199,54 @@ namespace mmu
 		return cvarquery::Translate(*m_setup.translations, slot, phrase);
 	}
 
-	void ChatPrinter::ComposeChatLine(char *dst, size_t dstlen, const char *text, bool addPrefix) const
+	std::string ChatPrinter::ComposeChatLine(const char *text, bool addPrefix) const
 	{
 		const char *prefix = (addPrefix && m_setup.chatPrefix) ? m_setup.chatPrefix->c_str() : "";
 		const char *reset = (addPrefix && m_setup.resetColorAfterPrefix) ? CHAT_COLOR_DEFAULT : "";
 		// Leading space keeps the first color code from being eaten by the client.
-		snprintf(dst, dstlen, " %s%s%s", prefix, reset, text);
+		return std::string(" ") + prefix + reset + text;
+	}
+
+	std::string ChatPrinter::Tagged(const std::string &text) const
+	{
+		return m_setup.conTag && m_setup.conTag[0] ? std::string("[") + m_setup.conTag + "] " + text : text;
 	}
 
 	// Tagged server console line, colors stripped, exactly one trailing newline.
 	void ChatPrinter::ServerConsole(const char *text) const
 	{
-		char stripped[512];
-		StripChatColors(text, stripped, sizeof(stripped));
-		size_t len = strlen(stripped);
-		while (len > 0 && stripped[len - 1] == '\n')
+		std::string line = Stripped(text);
+		while (!line.empty() && line.back() == '\n')
 		{
-			stripped[--len] = '\0';
+			line.pop_back();
 		}
-		if (m_setup.conTag && m_setup.conTag[0])
-		{
-			META_CONPRINTF("[%s] %s\n", m_setup.conTag, stripped);
-		}
-		else
-		{
-			META_CONPRINTF("%s\n", stripped);
-		}
+		META_CONPRINTF("%s\n", Tagged(line).c_str());
 	}
 
 	void ChatPrinter::SendPrefixedToSlot(int slot, const char *text, bool addPrefix)
 	{
-		char chatBuf[600];
-		ComposeChatLine(chatBuf, sizeof(chatBuf), text, addPrefix);
-		SendChatToSlot(slot, chatBuf);
+		SendChatToSlot(slot, ComposeChatLine(text, addPrefix).c_str());
 	}
 
 	void ChatPrinter::ChatToSlotV(int slot, const char *fmt, va_list args)
 	{
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), fmt, args);
-
+		const std::string text = FormatV(fmt, args);
 		if (slot < 0)
 		{
-			ServerConsole(buffer);
+			ServerConsole(text.c_str());
 			return;
 		}
-		SendPrefixedToSlot(slot, buffer, true);
+		SendPrefixedToSlot(slot, text.c_str(), true);
 	}
 
 	void ChatPrinter::ChatToSlotTV(int slot, const char *phrase, va_list args)
 	{
-		std::string tmpl = Translate(slot, phrase);
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), tmpl.c_str(), args);
-
-		if (slot < 0)
-		{
-			ServerConsole(buffer);
-			return;
-		}
-		SendPrefixedToSlot(slot, buffer, true);
+		ChatToSlotV(slot, Translate(slot, phrase).c_str(), args);
 	}
 
 	void ChatPrinter::ChatToAllV(const char *fmt, va_list args, bool addPrefix)
 	{
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), fmt, args);
-
-		char chatBuf[600];
-		ComposeChatLine(chatBuf, sizeof(chatBuf), buffer, addPrefix);
+		const std::string text = FormatV(fmt, args);
 
 		CRecipientFilter filter;
 		filter.MakeReliable();
@@ -253,9 +261,9 @@ namespace mmu
 				}
 			}
 		}
-		SendChatToFilter(&filter, chatBuf);
+		SendChatToFilter(&filter, ComposeChatLine(text.c_str(), addPrefix).c_str());
 
-		ServerConsole(buffer);
+		ServerConsole(text.c_str());
 	}
 
 	void ChatPrinter::ChatToAllTV(const char *phrase, va_list args)
@@ -270,33 +278,25 @@ namespace mmu
 				continue;
 			}
 
-			std::string tmpl = Translate(i, phrase);
-			char buffer[512];
 			va_list copy;
 			va_copy(copy, args);
-			vsnprintf(buffer, sizeof(buffer), tmpl.c_str(), copy);
+			const std::string text = FormatV(Translate(i, phrase).c_str(), copy);
 			va_end(copy);
 
-			SendPrefixedToSlot(i, buffer, true);
+			SendPrefixedToSlot(i, text.c_str(), true);
 		}
 
 		// Console mirror, rendered once in the server default language.
-		std::string conTmpl = Translate(-1, phrase);
-		char conBuf[512];
 		va_list copy;
 		va_copy(copy, args);
-		vsnprintf(conBuf, sizeof(conBuf), conTmpl.c_str(), copy);
+		const std::string text = FormatV(Translate(-1, phrase).c_str(), copy);
 		va_end(copy);
-		ServerConsole(conBuf);
+		ServerConsole(text.c_str());
 	}
 
 	void ChatPrinter::ChatToPredV(bool (*pred)(int slot), const char *fmt, va_list args)
 	{
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), fmt, args);
-
-		char chatBuf[600];
-		ComposeChatLine(chatBuf, sizeof(chatBuf), buffer, false);
+		const std::string text = FormatV(fmt, args);
 
 		CRecipientFilter filter;
 		filter.MakeReliable();
@@ -320,7 +320,7 @@ namespace mmu
 		}
 		if (count > 0)
 		{
-			SendChatToFilter(&filter, chatBuf);
+			SendChatToFilter(&filter, ComposeChatLine(text.c_str(), false).c_str());
 		}
 	}
 
@@ -343,25 +343,22 @@ namespace mmu
 				continue;
 			}
 
-			std::string tmpl = Translate(i, phrase);
-			char buffer[512];
 			va_list copy;
 			va_copy(copy, args);
-			vsnprintf(buffer, sizeof(buffer), tmpl.c_str(), copy);
+			const std::string text = FormatV(Translate(i, phrase).c_str(), copy);
 			va_end(copy);
 
-			SendPrefixedToSlot(i, buffer, true);
+			SendPrefixedToSlot(i, text.c_str(), true);
 		}
 	}
 
 	void ChatPrinter::ReplyV(int slot, const char *fmt, va_list args)
 	{
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), fmt, args);
+		const std::string text = FormatV(fmt, args);
 
 		if (slot < 0)
 		{
-			ServerConsole(buffer);
+			ServerConsole(text.c_str());
 			return;
 		}
 		if (slot >= MAXPLAYERS)
@@ -369,71 +366,35 @@ namespace mmu
 			return;
 		}
 
-		char stripped[512];
-		StripChatColors(buffer, stripped, sizeof(stripped));
-		char consoleBuffer[512];
-		snprintf(consoleBuffer, sizeof(consoleBuffer), "[%s] %s\n", m_setup.conTag ? m_setup.conTag : "", stripped);
-		SendConsoleToSlot(slot, consoleBuffer);
-
-		SendPrefixedToSlot(slot, buffer, true);
+		SendConsoleToSlot(slot, (Tagged(Stripped(text.c_str())) + "\n").c_str());
+		SendPrefixedToSlot(slot, text.c_str(), true);
 	}
 
 	void ChatPrinter::ReplyTV(int slot, const char *phrase, va_list args)
 	{
-		std::string tmpl = Translate(slot, phrase);
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), tmpl.c_str(), args);
-
-		if (slot < 0)
-		{
-			ServerConsole(buffer);
-			return;
-		}
-		if (slot >= MAXPLAYERS)
-		{
-			return;
-		}
-
-		char stripped[512];
-		StripChatColors(buffer, stripped, sizeof(stripped));
-		char consoleBuffer[512];
-		snprintf(consoleBuffer, sizeof(consoleBuffer), "[%s] %s\n", m_setup.conTag ? m_setup.conTag : "", stripped);
-		SendConsoleToSlot(slot, consoleBuffer);
-
-		SendPrefixedToSlot(slot, buffer, true);
+		ReplyV(slot, Translate(slot, phrase).c_str(), args);
 	}
 
 	void ChatPrinter::ClientConsoleV(int slot, const char *fmt, va_list args)
 	{
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), fmt, args);
+		const std::string text = FormatV(fmt, args);
 
 		if (slot < 0)
 		{
-			META_CONPRINTF("%s", buffer);
+			META_CONPRINTF("%s", text.c_str());
 			return;
 		}
-		SendConsoleToSlot(slot, buffer);
+		SendConsoleToSlot(slot, text.c_str());
 	}
 
 	void ChatPrinter::ClientConsoleTV(int slot, const char *phrase, va_list args)
 	{
-		std::string tmpl = Translate(slot, phrase);
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), tmpl.c_str(), args);
-
-		if (slot < 0)
-		{
-			META_CONPRINTF("%s", buffer);
-			return;
-		}
-		SendConsoleToSlot(slot, buffer);
+		ClientConsoleV(slot, Translate(slot, phrase).c_str(), args);
 	}
 
 	void ChatPrinter::ConsoleToAllV(const char *fmt, va_list args)
 	{
-		char buffer[512];
-		vsnprintf(buffer, sizeof(buffer), fmt, args);
+		const std::string text = FormatV(fmt, args);
 
 		CGlobalVars *globals = GetGameGlobals();
 		if (!globals)
@@ -446,7 +407,7 @@ namespace mmu
 			{
 				continue;
 			}
-			SendConsoleToSlot(i, buffer);
+			SendConsoleToSlot(i, text.c_str());
 		}
 	}
 

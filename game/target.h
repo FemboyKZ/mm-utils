@@ -6,9 +6,12 @@
 #include "utils/steamid.h"
 #include "utils/str.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <iterator>
 #include <random>
 #include <string>
 #include <vector>
@@ -108,6 +111,11 @@ namespace mmu
 				result.slots.push_back(caller);
 				return result;
 			}
+			static constexpr const char *kGroups[] = {"all", "human", "humans", "bot", "bots", "t", "ct", "spec", "alive", "dead", "random"};
+			if (std::none_of(std::begin(kGroups), std::end(kGroups), [&group](const char *known) { return group == known; }))
+			{
+				return fail("Unknown target group.");
+			}
 			if (mode != TargetMode::Many)
 			{
 				return fail("Multiple players matched. Use a more specific target.");
@@ -155,7 +163,8 @@ namespace mmu
 		{
 			char *end = nullptr;
 			const uint64_t steamid64 = std::strtoull(pat.c_str() + 1, &end, 10);
-			if (end == pat.c_str() + 1 || *end != '\0' || steamid64 == 0)
+			// strtoull would also take a sign or spaces.
+			if (!std::isdigit(static_cast<unsigned char>(pat.c_str()[1])) || *end != '\0' || !IsPlayerSteamID64(steamid64))
 			{
 				return fail("Invalid SteamID64.");
 			}

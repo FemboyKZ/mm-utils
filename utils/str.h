@@ -15,12 +15,6 @@ namespace str
 		return r;
 	}
 
-	// ASCII-lowercase `s` in place.
-	inline void ToLowerInPlace(std::string &s)
-	{
-		std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-	}
-
 	// Trim space, tab, CR and LF from both ends.
 	inline std::string Trim(const std::string &s)
 	{

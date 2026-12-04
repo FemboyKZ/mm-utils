@@ -18,7 +18,7 @@ Game-agnostic helpers.
 | Path                        | What                                                                   |
 | --------------------------- | ---------------------------------------------------------------------- |
 | `utils/kv_parser.h`         | Minimal Valve KeyValues1 tokenizer/parser (`kv::LoadFile`)             |
-| `utils/str.h`               | `str::ToLower`, `str::ToLowerInPlace`, `str::Trim`, `str::StripPort`   |
+| `utils/str.h`               | `str::ToLower`, `str::Trim`, `str::StripPort`                          |
 | `utils/json.h`              | `json::Escape`, `json::GetString`                                      |
 | `utils/json_doc.h`          | nlohmann/json plus field reads that can't throw                        |
 | `utils/steamid.h`           | SteamID64 <-> STEAM_0:X:Y auth id conversion                           |
@@ -37,14 +37,14 @@ Game-agnostic helpers.
 
 Engine types and memory access.
 
-| Path                   | What                                                                     |
-| ---------------------- | ------------------------------------------------------------------------ |
-| `sdk/plugin_globals.h` | Shared engine + Metamod interface globals + `MMU_GET_CORE_INTERFACES`    |
-| `sdk/schema.h/.cpp`    | Schema offset resolver, `DECLARE_SCHEMA_CLASS`, `SCHEMA_FIELD`           |
-| `sdk/sigscan.h/.cpp`   | `sig::` module range/section, KHook-backed sig scan, RTTI vtable/object  |
-| `sdk/gamedata.h/.cpp`  | `mmu::GameData` KV1 offsets loader + shared `mmu::gamedata` offsets/sigs |
-| `sdk/server_client.h`  | `CServerSideClient` vtable resolve, hook indices, slot offset            |
-| `sdk/entity/*.h`       | Entity wrappers, button masks                                            |
+| Path                   | What                                                                    |
+| ---------------------- | ----------------------------------------------------------------------- |
+| `sdk/plugin_globals.h` | Shared engine + Metamod interface globals + `MMU_GET_CORE_INTERFACES`   |
+| `sdk/schema.h/.cpp`    | Schema offset resolver, `DECLARE_SCHEMA_CLASS`, `SCHEMA_FIELD`          |
+| `sdk/sigscan.h/.cpp`   | `sig::` module range/section, KHook-backed sig scan, RTTI vtable/object |
+| `sdk/gamedata.h`       | Shared `mmu::gamedata` offsets/sigs, `mmu::FindGameEventManager`        |
+| `sdk/server_client.h`  | `CServerSideClient` vtable resolve, hook indices, slot offset           |
+| `sdk/entity/*.h`       | Entity wrappers, button masks                                           |
 
 ### `game/`
 

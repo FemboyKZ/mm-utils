@@ -109,7 +109,11 @@ namespace
 			return false;
 		}
 
-		NetMessageInfo_t *pNetMsg = g_pNetworkMessages->FindNetworkMessagePartial("CSVCMsg_GetCvarValue");
+		static NetMessageInfo_t *pNetMsg = nullptr;
+		if (!pNetMsg)
+		{
+			pNetMsg = g_pNetworkMessages->FindNetworkMessagePartial("CSVCMsg_GetCvarValue");
+		}
 		if (!pNetMsg)
 		{
 			return false;

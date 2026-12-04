@@ -19,15 +19,14 @@ namespace
 // Per class cache: fieldNameHash -> field
 static std::map<uint32_t, std::map<uint32_t, FieldInfo>> g_schemaCache;
 
-// Returns false when the schema system isn't ready yet.
-static bool InitSchemaFieldsForClass(const char *className, uint32_t classKey)
+static void InitSchemaFieldsForClass(const char *className, uint32_t classKey)
 {
 	// Null until the plugin acquires SCHEMASYSTEM_INTERFACE_VERSION in Load().
 	// Nothing is cached here, so a later call still resolves once it is set.
 	if (!g_pSchemaSystem)
 	{
 		MMU_LOG_WARN("Schema: schema system unavailable, is g_pSchemaSystem acquired in Load()?\n");
-		return false;
+		return;
 	}
 
 	CSchemaSystemTypeScope *pScope = g_pSchemaSystem->FindTypeScopeForModule(
@@ -41,7 +40,7 @@ static bool InitSchemaFieldsForClass(const char *className, uint32_t classKey)
 	if (!pScope)
 	{
 		MMU_LOG_WARN("Schema: Could not find server type scope\n");
-		return false;
+		return;
 	}
 
 	SchemaClassInfoData_t *pClassInfo = pScope->FindDeclaredClass(className).Get();
@@ -50,7 +49,7 @@ static bool InitSchemaFieldsForClass(const char *className, uint32_t classKey)
 		// Mark as probed with an empty entry so a missing class doesn't re-scan every call.
 		g_schemaCache[classKey];
 		MMU_LOG_WARN("Schema: Could not find class '%s'\n", className);
-		return false;
+		return;
 	}
 
 	// Creating the entry (even with zero fields) marks this class as probed,
@@ -68,7 +67,6 @@ static bool InitSchemaFieldsForClass(const char *className, uint32_t classKey)
 		}
 		classMap[FNV1a(field.m_pName)] = {field.m_nSingleInheritanceOffset, collection};
 	}
-	return true;
 }
 
 static const FieldInfo *FindField(const char *className, uint32_t classKey, const char *fieldName, uint32_t fieldKey)

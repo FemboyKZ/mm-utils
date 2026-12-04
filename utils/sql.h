@@ -138,6 +138,7 @@ namespace mmu
 
 			void Open(const ConnectParams &params, std::function<void(bool)> cb, bool retry);
 			void Answer(uint64_t id, ISQLQuery *result);
+			void FailPending();
 
 			// Queries with a callback that sql_mm has not answered yet, oldest first.
 			std::deque<PendingQuery> m_pending;

@@ -1,6 +1,7 @@
 #ifndef _INCLUDE_MMU_CHAT_COMMAND_H_
 #define _INCLUDE_MMU_CHAT_COMMAND_H_
 
+#include <cctype>
 #include <string>
 #include <vector>
 
@@ -12,7 +13,7 @@ namespace mmu
 		std::string name;
 		// Quote-aware tokens after the name.
 		std::vector<std::string> args;
-		// Raw text after the name with leading spaces trimmed, quotes kept.
+		// Raw text after the name with leading whitespace trimmed, quotes kept.
 		std::string argLine;
 		// Triggered via a silent prefix, the say message should be suppressed.
 		bool silent = false;
@@ -94,8 +95,8 @@ namespace mmu
 
 		std::string rest = message.substr(1);
 
-		// Name runs to the first space.
-		size_t space = rest.find(' ');
+		// Name runs to the first space or tab.
+		size_t space = rest.find_first_of(" \t");
 		out.name = (space == std::string::npos) ? rest : rest.substr(0, space);
 		if (out.name.empty())
 		{
@@ -109,7 +110,7 @@ namespace mmu
 		out.argLine.clear();
 		if (space != std::string::npos)
 		{
-			size_t start = rest.find_first_not_of(' ', space);
+			size_t start = rest.find_first_not_of(" \t", space);
 			if (start != std::string::npos)
 			{
 				out.argLine = rest.substr(start);

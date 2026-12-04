@@ -1,12 +1,12 @@
 #ifndef _INCLUDE_MMU_CONFIG_BLOCKS_H_
 #define _INCLUDE_MMU_CONFIG_BLOCKS_H_
 
+#include "utils/command_args.h"
 #include "utils/log.h"
 #include "utils/sql.h"
 #include "utils/str.h"
 
 #include <cctype>
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -18,6 +18,15 @@ namespace mmu
 		inline void WarnUnknownKey(const std::string &section, const std::string &key)
 		{
 			MMU_LOG_WARN("%s > %s: unknown key, check its spelling.\n", section.c_str(), key.c_str());
+		}
+
+		// A non-number keeps `out`, with a warning.
+		inline void ApplyIntValue(const std::string &key, const std::string &value, int &out)
+		{
+			if (!ParseInt(str::Trim(value), out))
+			{
+				MMU_LOG_WARN("%s: '%s' isn't a number.\n", key.c_str(), value.c_str());
+			}
 		}
 
 		// No ChatPrefix, it needs chat_colors.cpp, which console-only plugins don't build.
@@ -168,7 +177,7 @@ namespace mmu
 			}
 			else if (key == "port")
 			{
-				db.port = std::atoi(value.c_str());
+				ApplyIntValue(key, value, db.port);
 			}
 			else
 			{
@@ -203,7 +212,7 @@ namespace mmu
 			}
 			else if (key == "logretentiondays")
 			{
-				lg.retentionDays = std::atoi(value.c_str());
+				ApplyIntValue(key, value, lg.retentionDays);
 			}
 			else
 			{

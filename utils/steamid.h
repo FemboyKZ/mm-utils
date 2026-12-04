@@ -38,12 +38,15 @@ inline std::string SteamID2Or3ToAuthId(const std::string &input)
 		c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
 	}
 
+	// sscanf's %u would also take a sign or spaces.
+	const auto plain = [&s](size_t from, size_t to) { return s.find_first_not_of("0123456789:", from) >= to; };
+
 	unsigned int x = 0;
 	unsigned int y = 0;
 	unsigned int z = 0;
 	int end = 0;
 	// Y is the account ID's low bit. Any other value would fold into Z as some other player's ID.
-	if (sscanf(s.c_str(), "STEAM_%u:%u:%u%n", &x, &y, &z, &end) == 3 && end == static_cast<int>(s.size()) && y <= 1)
+	if (sscanf(s.c_str(), "STEAM_%u:%u:%u%n", &x, &y, &z, &end) == 3 && end == static_cast<int>(s.size()) && y <= 1 && plain(6, s.size()))
 	{
 		return "STEAM_0:" + std::to_string(y) + ":" + std::to_string(z);
 	}
@@ -51,12 +54,19 @@ inline std::string SteamID2Or3ToAuthId(const std::string &input)
 	unsigned int universe = 0;
 	unsigned int account = 0;
 	end = 0;
-	if (sscanf(s.c_str(), "[U:%u:%u]%n", &universe, &account, &end) == 2 && end == static_cast<int>(s.size()) && account != 0)
+	if (sscanf(s.c_str(), "[U:%u:%u]%n", &universe, &account, &end) == 2 && end == static_cast<int>(s.size()) && account != 0
+		&& plain(3, s.size() - 1))
 	{
 		return "STEAM_0:" + std::to_string(account & 1) + ":" + std::to_string(account >> 1);
 	}
 
 	return "";
+}
+
+// Any other upper half would come out as some other player's STEAM_0 form.
+inline bool IsPlayerSteamID64(uint64_t steamid64)
+{
+	return (steamid64 >> 32) == 0x01100001 && static_cast<uint32_t>(steamid64) != 0;
 }
 
 // STEAM_X:Y:Z, [U:1:account] or a SteamID64 as a SteamID64. 0 for anything else.
@@ -83,8 +93,7 @@ inline uint64_t ParseSteamID64(const std::string &input)
 		}
 	}
 	const uint64_t steamid64 = strtoull(input.c_str(), nullptr, 10);
-	// Upper half of every player's SteamID64. Any other would come out as some other player's STEAM_0 form.
-	return (steamid64 >> 32) == 0x01100001 ? steamid64 : 0;
+	return IsPlayerSteamID64(steamid64) ? steamid64 : 0;
 }
 
 // Empty for anything ParseSteamID64 refuses.

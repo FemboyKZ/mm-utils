@@ -60,9 +60,10 @@ namespace mmu
 			return m_bridge->HasFlag(slot, flag);
 		}
 
+		// Console always passes.
 		bool IsAdmin(int slot) const
 		{
-			return m_bridge.Available() && m_bridge->IsAdmin(slot);
+			return slot < 0 || (m_bridge.Available() && m_bridge->IsAdmin(slot));
 		}
 
 		// Same rule as mm-cs2admin's own commands. Console, self and root always pass.
