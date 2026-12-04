@@ -15,11 +15,12 @@
 using RTVMapPickFn = std::function<void(int slot, const char *map)>;
 
 // Public interface for CS2RockTheVote.
-// Provides vote/map-change status and access to the loaded map list. Read-only apart from CancelVote.
+// Provides vote/map-change status and access to the loaded map list.
+// CancelVote, ShowMapMenu, CloseMapMenus and ReloadMaps change state, the rest only read it.
 //
 // const char* returns point at cs2rockthevote's internal storage and are valid
-// until the next map load / maplist reload.
-// Copy the string if you need to keep it.
+// until the map list next changes: a map load, a reload, a CS2KZ API pool refresh (which can land at any time)
+// or a nomination that adds an off-list map. Copy the string to keep it past the current call.
 // They are never null for valid indices, invalid indices return "".
 class ICS2RTV
 {
@@ -39,14 +40,14 @@ public:
 
 	// RTV tally (the !rtv count accumulated before a vote actually starts)
 
-	// Number of players who have typed !rtv this map.
+	// Number of players who have typed !rtv this map and still count, which spectators don't with IncludeSpectator 0.
 	virtual int GetRTVVoteCount() = 0;
 
 	// Number of !rtv votes required to trigger the vote,
 	// based on the current eligible player count and the configured ratio.
 	virtual int GetRTVVotesNeeded() = 0;
 
-	// True if the player in the given slot has already typed !rtv.
+	// True if the player in the given slot has already typed !rtv, whether or not GetRTVVoteCount counts it.
 	virtual bool HasPlayerRockedVote(int slot) = 0;
 
 	// Map list
