@@ -387,7 +387,7 @@ public:
 	virtual bool GetSkin(int slot, int team, int defIndex, DressupSkin *out, int loadout = kDressupWorn) = 0;
 	virtual int GetSkinItems(int slot, int team, int32_t *defIndexes, int max, int loadout = kDressupWorn) = 0;
 	// False for a paint kit the item doesn't take, for gloves 0 too unless kDressupRollPaint is set.
-	// The rest is clamped or dropped like !import does. `kills` is kept as given.
+	// The rest is clamped or dropped like !import does. `kills` is never started over like realistic StatTrak does.
 	// A knife's or gloves' skin shows once that model is the pick.
 	virtual bool SetSkin(int slot, int team, int defIndex, const DressupSkin *skin) = 0;
 	virtual bool RemoveSkin(int slot, int team, int defIndex) = 0;
