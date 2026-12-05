@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdarg>
+#include <cstdio>
 #include <string>
 
 namespace str
@@ -42,6 +44,33 @@ namespace str
 			return s.substr(0, colon);
 		}
 		return s;
+	}
+
+	// Empty for a malformed format. Consumes `args`.
+	inline std::string FormatV(const char *fmt, va_list args)
+	{
+		va_list sizing;
+		va_copy(sizing, args);
+		const int length = vsnprintf(nullptr, 0, fmt, sizing);
+		va_end(sizing);
+		std::string out(length > 0 ? length : 0, '\0');
+		if (length > 0)
+		{
+			vsnprintf(out.data(), out.size() + 1, fmt, args);
+		}
+		return out;
+	}
+
+#if defined(__GNUC__) || defined(__clang__)
+	__attribute__((format(printf, 1, 2)))
+#endif
+	inline std::string Format(const char *fmt, ...)
+	{
+		va_list args;
+		va_start(args, fmt);
+		std::string out = FormatV(fmt, args);
+		va_end(args);
+		return out;
 	}
 } // namespace str
 

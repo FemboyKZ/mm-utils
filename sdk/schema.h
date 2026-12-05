@@ -12,6 +12,9 @@ namespace schema
 	// GetOffset for a field that may sit at 0, like a plain struct's first member. -1 while unresolved.
 	int32_t FindOffset(const char *className, uint32_t classKey, const char *fieldName, uint32_t fieldKey);
 
+	// The class's sizeof, -1 while unresolved.
+	int32_t ClassSize(const char *className);
+
 	// nullptr unless the field is a CUtlVector-like collection.
 	const CSchemaType_Atomic_CollectionOfT *GetCollectionType(const char *className, uint32_t classKey, const char *fieldName, uint32_t fieldKey);
 
@@ -91,6 +94,32 @@ namespace schema
 	{
 		return GetCollectionType(className, FNV1a(className), fieldName, FNV1a(fieldName));
 	}
+
+	// FindOffset kept once it resolves. For a field without an accessor class, held in a static.
+	class Field
+	{
+	public:
+		Field(const char *className, const char *fieldName) : m_className(className), m_fieldName(fieldName) {}
+
+		int32_t Get() const
+		{
+			if (m_offset < 0)
+			{
+				m_offset = FindOffset(m_className, m_fieldName);
+			}
+			return m_offset;
+		}
+
+		operator int32_t() const
+		{
+			return Get();
+		}
+
+	private:
+		const char *m_className;
+		const char *m_fieldName;
+		mutable int32_t m_offset = -1;
+	};
 } // namespace schema
 
 // Declares the schema class metadata for this wrapper.

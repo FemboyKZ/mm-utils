@@ -68,6 +68,11 @@ namespace mmu
 			m_schemaHook = std::move(hook);
 		}
 
+		void Connection::SetLostHook(std::function<void()> hook)
+		{
+			m_lostHook = std::move(hook);
+		}
+
 		void Connection::Connect(const ConnectParams &params, std::function<void(bool)> cb)
 		{
 			Open(params, std::move(cb), false);
@@ -266,6 +271,10 @@ namespace mmu
 			m_retryAt = 0.0;
 			// sql_mm deleted them unanswered.
 			FailPending();
+			if (m_reconnect && m_lostHook)
+			{
+				m_lostHook();
+			}
 		}
 
 		void Connection::FailPending()
@@ -322,13 +331,10 @@ namespace mmu
 		{
 			va_list args;
 			va_start(args, fmt);
-			va_list sizing;
-			va_copy(sizing, args);
-			const int length = vsnprintf(nullptr, 0, fmt, sizing);
-			va_end(sizing);
-			if (length < 0)
+			const std::string query = str::FormatV(fmt, args);
+			va_end(args);
+			if (query.empty())
 			{
-				va_end(args);
 				MMU_LOG_ERROR("Query not sent, its format string is malformed: %s\n", fmt);
 				if (cb)
 				{
@@ -336,11 +342,6 @@ namespace mmu
 				}
 				return;
 			}
-
-			// Sized to fit: a query cut short would still be sent.
-			std::string query(length, '\0');
-			vsnprintf(query.data(), query.size() + 1, fmt, args);
-			va_end(args);
 			Query(query.c_str(), cb);
 		}
 

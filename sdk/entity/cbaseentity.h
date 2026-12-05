@@ -14,6 +14,7 @@ public:
 	SCHEMA_FIELD(int, m_iTeamNum)
 	SCHEMA_FIELD(int, m_iHealth)
 	SCHEMA_FIELD(uint8_t, m_lifeState)
+	SCHEMA_FIELD(uint32_t, m_fFlags)
 };
 
 #endif // _INCLUDE_MMU_ENTITY_CBASEENTITY_H_

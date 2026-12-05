@@ -19,14 +19,14 @@ namespace
 // Per class cache: fieldNameHash -> field
 static std::map<uint32_t, std::map<uint32_t, FieldInfo>> g_schemaCache;
 
-static void InitSchemaFieldsForClass(const char *className, uint32_t classKey)
+static CSchemaSystemTypeScope *ServerScope()
 {
 	// Null until the plugin acquires SCHEMASYSTEM_INTERFACE_VERSION in Load().
 	// Nothing is cached here, so a later call still resolves once it is set.
 	if (!g_pSchemaSystem)
 	{
 		MMU_LOG_WARN("Schema: schema system unavailable, is g_pSchemaSystem acquired in Load()?\n");
-		return;
+		return nullptr;
 	}
 
 	CSchemaSystemTypeScope *pScope = g_pSchemaSystem->FindTypeScopeForModule(
@@ -40,6 +40,15 @@ static void InitSchemaFieldsForClass(const char *className, uint32_t classKey)
 	if (!pScope)
 	{
 		MMU_LOG_WARN("Schema: Could not find server type scope\n");
+	}
+	return pScope;
+}
+
+static void InitSchemaFieldsForClass(const char *className, uint32_t classKey)
+{
+	CSchemaSystemTypeScope *pScope = ServerScope();
+	if (!pScope)
+	{
 		return;
 	}
 
@@ -94,6 +103,13 @@ static const FieldInfo *FindField(const char *className, uint32_t classKey, cons
 		MMU_LOG_WARN("Schema: Could not find offset for %s::%s\n", className, fieldName);
 	}
 	return nullptr;
+}
+
+int32_t schema::ClassSize(const char *className)
+{
+	CSchemaSystemTypeScope *pScope = ServerScope();
+	SchemaClassInfoData_t *pClassInfo = pScope ? pScope->FindDeclaredClass(className).Get() : nullptr;
+	return pClassInfo ? pClassInfo->m_nSizeOf : -1;
 }
 
 int16_t schema::GetOffset(const char *className, uint32_t classKey, const char *fieldName, uint32_t fieldKey)

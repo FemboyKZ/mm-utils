@@ -2,6 +2,7 @@
 #include "game/cvarquery.h"
 #include "sdk/plugin_globals.h"
 #include "utils/chat_colors.h"
+#include "utils/str.h"
 
 #include <ISmmPlugin.h>
 #include <engine2/inetworkserverservice.h>
@@ -144,21 +145,7 @@ namespace mmu
 		g_pEngine->ClientPrintf(CPlayerSlot(slot), text);
 	}
 
-	// Consumes `args`.
-	static std::string FormatV(const char *fmt, va_list args)
-	{
-		va_list sizing;
-		va_copy(sizing, args);
-		const int length = vsnprintf(nullptr, 0, fmt, sizing);
-		va_end(sizing);
-		if (length <= 0)
-		{
-			return {};
-		}
-		std::string out(length, ' ');
-		vsnprintf(out.data(), out.size() + 1, fmt, args);
-		return out;
-	}
+	using str::FormatV;
 
 	static std::string Stripped(const char *text)
 	{

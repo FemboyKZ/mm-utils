@@ -56,6 +56,9 @@ namespace mmu
 			// Set once, before Connect.
 			void SetSchemaHook(std::function<void()> hook);
 
+			// Refresh found sql_mm unloaded under the connection. Connect's callback runs again on reconnect.
+			void SetLostHook(std::function<void()> hook);
+
 			// Async connect using `params`.
 			// On success runs the standard pragmas, invokes the schema hook, then fires cb(true).
 			// cb fires on the main thread.
@@ -160,6 +163,7 @@ namespace mmu
 			ISQLiteClient *m_sqlite = nullptr;
 			ISQLConnection *m_conn = nullptr;
 			std::function<void()> m_schemaHook;
+			std::function<void()> m_lostHook;
 			ConnectParams m_params;
 			DbType m_type = DbType::SQLite;
 			bool m_connected = false;

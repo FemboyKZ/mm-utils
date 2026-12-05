@@ -25,6 +25,8 @@ constexpr int kDressupNameSize = 128;
 // A getter's `loadout` for the picks worn, any other value is a saved loadout's id.
 constexpr int kDressupWorn = -1;
 // The slot standing for a player who isn't in the game, see OnOfflinePlayer.
+// Only IsPlayerLoaded and the calls on the worn skins, picks, MVP counts, patches, pet and graffiti take it.
+// The rest refuse it: saved loadouts, looks, favourites, settings.
 constexpr int kDressupOfflineSlot = 255;
 
 // What a pick can be besides an id. 0 is the player's own item.
@@ -276,7 +278,7 @@ struct DressupLook
 };
 
 // How many callbacks ICS2DressupListener has. A listener built with fewer isn't told of the later ones.
-constexpr int kDressupForwards = 15;
+constexpr int kDressupForwards = 18;
 
 // Remove it in your Unload(). Callbacks run after the change is saved, whoever made it, once per team written.
 class ICS2DressupListener
@@ -291,7 +293,7 @@ public:
 	virtual void OnPlayerLoaded(int /*slot*/) {}
 
 	// Block refuses the write without a word to the player.
-	// Equipping a saved loadout and !wsreset ask for each pick they change, one Block refuses the lot.
+	// Equipping a saved loadout and !wsreset ask for each pick, skin, patch, pet and graffiti they change, one Block refuses the lot.
 	// `skin` is null to take it off.
 	virtual DressupResult OnSkinChange(int /*slot*/, int /*team*/, int /*defIndex*/, const DressupSkin * /*skin*/)
 	{
@@ -335,6 +337,23 @@ public:
 	// Told to every listener. `slot` works with the skin, pick, patch, pet and graffiti natives until the call returns.
 	// It's the player's own slot if they joined meanwhile, -1 when the read failed. Offline writes are neither asked nor told.
 	virtual void OnOfflinePlayer(uint64_t /*steamID64*/, int /*slot*/) {}
+
+	// Asked like OnSkinChange. `patch` 0 takes the one in `patchSlot` off.
+	virtual DressupResult OnPatchChange(int /*slot*/, int /*team*/, int /*agent*/, int /*patchSlot*/, int /*patch*/)
+	{
+		return DressupResult::Allow;
+	}
+
+	// `pet` is the whole pick it would be, breed 0 for none. Only valid for the call.
+	virtual DressupResult OnPetChange(int /*slot*/, const DressupPet * /*pet*/)
+	{
+		return DressupResult::Allow;
+	}
+
+	virtual DressupResult OnGraffitiChange(int /*slot*/, int /*graffiti*/, int /*tint*/)
+	{
+		return DressupResult::Allow;
+	}
 };
 
 class ICS2Dressup
@@ -444,7 +463,7 @@ public:
 	virtual bool IsPreviewing(int slot) = 0;
 	// Closes its menu too.
 	virtual bool ClosePreview(int slot) = 0;
-	// The bot an agent's preview stands on, a real one that takes a slot.
+	// The bot an agent's preview stands on, a real one that takes a slot. Its controller has no FL_FAKECLIENT.
 	virtual bool IsPreviewBot(int slot) = 0;
 
 	// Like !guns, the weapon in that slot drops.
