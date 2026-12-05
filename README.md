@@ -30,7 +30,7 @@ Game-agnostic helpers.
 | `utils/http_client.h/.cpp`  | Async HTTP(S) GET/POST worker + main-thread queue                      |
 | `utils/discord.h`           | Discord webhook send                                                   |
 | `utils/log.h/.cpp`          | Engine logging channel + `MMU_LOG_*` macros + file mirroring           |
-| `utils/sql.h/.cpp`          | `mmu::sql::Connection`, sql_mm connect/query/escape helpers            |
+| `utils/sql.h/.cpp`          | `mmu::sql::Connection`, sql_mm connect/query/escape/upsert helpers     |
 | `utils/config_blocks.h`     | Shared `[Database]` and log config blocks                              |
 
 ### `sdk/`
@@ -53,6 +53,7 @@ Player-facing behavior built on `sdk`.
 | Path                      | What                                                                 |
 | ------------------------- | -------------------------------------------------------------------- |
 | `game/print.h/.cpp`       | Chat/console send primitives + `mmu::ChatPrinter` + `MMU_PRINT_*_FN` |
+| `game/net.h/.cpp`         | Messages to one player: `SendToSlot`, sounds, center text, convars   |
 | `game/cvarquery.h/.cpp`   | Client convar queries + per client `cl_language` / OS                |
 | `game/voice_block.h/.cpp` | Drop a client's voice packets on arrival, e.g. for mutes             |
 | `game/target.h`           | `mmu::FindTargets`, @groups/#slot/SteamID/name player targeting      |

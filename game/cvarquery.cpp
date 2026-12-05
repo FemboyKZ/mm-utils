@@ -1,4 +1,5 @@
 #include "game/cvarquery.h"
+#include "game/net.h"
 #include "utils/log.h"
 #include "utils/translations.h"
 #include "sdk/plugin_globals.h"
@@ -9,11 +10,7 @@
 #include <engine2/ivengineserver2.h>
 #include <khook.hpp>
 
-#include <engine2/igameeventsystem.h>
 #include <netmessages.pb.h>
-#include <networksystem/inetworkmessages.h>
-#include <networksystem/inetworkserializer.h>
-#include <recipientfilter.h>
 
 #include <array>
 #include <cstdint>
@@ -96,44 +93,21 @@ namespace
 	// False means nothing went on the wire, so no callback is owed.
 	bool SendQuery(int slot, const char *cvarName, int cookie)
 	{
-		if (!s_hooked || !cvarName || !mmu::ValidSlot(slot))
+		if (!s_hooked || !cvarName || !g_pNetworkMessages)
 		{
 			return false;
 		}
-		if (!g_pEngine || !g_pEngine->GetPlayerNetInfo(CPlayerSlot(slot)))
+		static NetMessageInfo_t *type = nullptr;
+		if (!type)
 		{
-			return false;
+			type = g_pNetworkMessages->FindNetworkMessagePartial("CSVCMsg_GetCvarValue");
 		}
-		if (!g_pNetworkMessages || !g_pGameEventSystem)
-		{
-			return false;
-		}
-
-		static NetMessageInfo_t *pNetMsg = nullptr;
-		if (!pNetMsg)
-		{
-			pNetMsg = g_pNetworkMessages->FindNetworkMessagePartial("CSVCMsg_GetCvarValue");
-		}
-		if (!pNetMsg)
-		{
-			return false;
-		}
-
-		CNetMessage *pData = pNetMsg->AllocateMessage();
-		if (!pData)
-		{
-			return false;
-		}
-
-		auto *msg = pData->ToPB<CSVCMsg_GetCvarValue>();
-		msg->set_cookie(cookie);
-		msg->set_cvar_name(cvarName);
-
-		CReliableSingleUserRecipientFilter filter(slot);
-		g_pGameEventSystem->PostEventAbstract(-1, false, &filter, pNetMsg, pData, 0);
-		delete pData;
-
-		return true;
+		return mmu::net::SendToSlot<CSVCMsg_GetCvarValue>(slot, type,
+														  [&](CSVCMsg_GetCvarValue &msg)
+														  {
+															  msg.set_cookie(cookie);
+															  msg.set_cvar_name(cvarName);
+														  });
 	}
 } // namespace
 

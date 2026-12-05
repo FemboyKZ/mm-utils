@@ -11,6 +11,7 @@
 class ISQLInterface;
 class ISQLConnection;
 class ISQLQuery;
+class ISQLResult;
 class IMySQLClient;
 class ISQLiteClient;
 
@@ -129,6 +130,10 @@ namespace mmu
 			// Escape a string for SQL. Quotes are doubled by hand when not connected.
 			std::string Escape(const char *str);
 
+			// An INSERT that on a key clash writes only `columns` over the row it hit, the row's other columns kept.
+			// `keys` and `columns` are comma-separated names, `values` the row's values in that order, keys first.
+			std::string Upsert(const std::string &table, const char *keys, const char *columns, const std::string &values) const;
+
 		private:
 			struct PendingQuery
 			{
@@ -170,6 +175,9 @@ namespace mmu
 		//   (<column> LIKE 'STEAM_0:<suffix>' OR <column> LIKE 'STEAM_1:<suffix>')
 		// `escapedSuffix` is the already-escaped "X:Y" portion.
 		std::string AuthMatch(const char *column, const std::string &escapedSuffix);
+
+		// `fn` once for each row of the query's result, none for a failed query. False for a failed query.
+		bool ForEachRow(ISQLQuery *query, const std::function<void(ISQLResult *row)> &fn);
 
 	} // namespace sql
 } // namespace mmu

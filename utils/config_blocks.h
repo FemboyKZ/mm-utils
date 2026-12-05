@@ -85,6 +85,8 @@ namespace mmu
 				return b;
 			}
 
+			bool operator==(const DatabaseBlock &) const = default;
+
 			bool IsMySQL() const
 			{
 				return type == "mysql";

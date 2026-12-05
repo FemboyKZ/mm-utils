@@ -1,5 +1,6 @@
 #include "utils/sql.h"
 #include "utils/log.h"
+#include "utils/str.h"
 
 #include "interfaces/sql_mm/sql_mm.h"
 #include "interfaces/sql_mm/mysql_mm.h"
@@ -378,6 +379,36 @@ namespace mmu
 				}
 			}
 			return out;
+		}
+
+		std::string Connection::Upsert(const std::string &table, const char *keys, const char *columns, const std::string &values) const
+		{
+			std::string sql = "INSERT INTO " + table + " (" + keys + ", " + columns + ") VALUES (" + values + ")";
+			sql += IsMySQL() ? " ON DUPLICATE KEY UPDATE " : std::string(" ON CONFLICT (") + keys + ") DO UPDATE SET ";
+			const std::string list = columns;
+			for (size_t start = 0; start <= list.size();)
+			{
+				const size_t end = std::min(list.find(',', start), list.size());
+				const std::string column = str::Trim(list.substr(start, end - start));
+				sql += (start == 0 ? "" : ", ") + column + (IsMySQL() ? " = VALUES(" + column + ")" : " = excluded." + column);
+				start = end + 1;
+			}
+			return sql;
+		}
+
+		bool ForEachRow(ISQLQuery *query, const std::function<void(ISQLResult *row)> &fn)
+		{
+			if (!query)
+			{
+				return false;
+			}
+			ISQLResult *res = query->GetResultSet();
+			// FetchRow's answer too: an older sql_mm's SQLite result says MoreRows once past its last row.
+			while (res && res->MoreRows() && res->FetchRow())
+			{
+				fn(res);
+			}
+			return true;
 		}
 
 		std::string AuthMatch(const char *column, const std::string &escapedSuffix)

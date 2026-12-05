@@ -71,6 +71,17 @@ namespace mmu
 			return *this;
 		}
 
+		// The pairs as ParseArgs reads them back, for passing built args on as text.
+		std::string Text() const
+		{
+			std::string out;
+			for (const auto &[name, value] : m_values)
+			{
+				out += (out.empty() ? "" : " ") + name + "=\"" + value + "\"";
+			}
+			return out;
+		}
+
 	private:
 		std::map<std::string, std::string> m_values;
 	};
