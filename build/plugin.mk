@@ -1,6 +1,6 @@
 # Each plugin's Makefile sets ARTIFACT (the release name its CI passes) and includes this.
 # make            setup, build, release
-# make setup      the submodules shallow at their pinned commits, plus Metamod:Source's hl2sdk-manifests and khook
+# make setup      the submodules shallow and sparse at their pinned commits, plus Metamod:Source's hl2sdk-manifests and khook
 # make build      Linux in docker if it runs, else natively on a Linux host; Windows natively (MSVC) on a Windows host
 # make release    dist/<ARTIFACT>-<git describe>-{linux,windows}.zip from the builds that exist, the package CI uploads
 # make format     clang-format -i on src/ (CLANG_FORMAT, else PATH, else Visual Studio's C++ Clang tools)
@@ -16,21 +16,8 @@ endif
 
 all: setup build release
 
-# parent:path, a parent before its children. A submodule already checked out is left as it is, wherever it points.
 setup:
-	@subs=$$(git config -f .gitmodules --get-regexp '\.path$$' | sed 's/.* /.:/'); \
-	for spec in $$subs metamod-source:hl2sdk-manifests metamod-source:third_party/khook; do \
-		parent=$${spec%%:*}; sub=$${spec#*:}; \
-		dir=$$parent/$$sub; dir=$${dir#./}; \
-		[ -e $$dir/.git ] && continue; \
-		echo "setup: $$dir (shallow, at the pinned commit)"; \
-		git -C $$parent submodule init $$sub && \
-		git init -q $$dir && \
-		git -C $$dir remote add origin "$$(git -C $$parent config submodule.$$sub.url)" && \
-		git -C $$dir fetch -q --depth 1 origin "$$(git -C $$parent rev-parse HEAD:$$sub)" && \
-		git -C $$dir checkout -q --detach FETCH_HEAD && \
-		git -C $$parent submodule absorbgitdirs $$sub || exit 1; \
-	done
+	sh mm-utils/build/setup.sh
 
 build: build-linux build-windows
 

@@ -90,6 +90,7 @@ itself based on [Metamod:Source](https://github.com/alliedmodders/metamod-source
 | `build/configure.py`         | The configure entry point                                                          |
 | `build/docker-entrypoint.sh` | Build inside the container `docker-compose.yml` starts                             |
 | `build/plugin.mk`            | Makefile body: `setup`, `build`, `release`, `format`                               |
+| `build/setup.sh`             | Submodules shallow and sparse at their pins: `make setup` and CI's `init`          |
 | `build/build-windows.cmd`    | MSVC build `make build-windows` runs                                               |
 | `build/ci/*`                 | Composite actions `init`, `linux`, `windows`, `release` for the plugins' workflows |
 
