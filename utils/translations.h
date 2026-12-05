@@ -30,8 +30,7 @@ namespace mmu
 		std::string MapClientLanguage(const char *clLanguage) const;
 
 		// Translate a phrase for a language. Falls back to the default language,
-		// then to the phrase key itself, so unknown phrases pass through unchanged
-		// (format specifiers intact, colors absent).
+		// then to the phrase key itself, so unknown phrases pass through unchanged (format specifiers intact, colors absent).
 		std::string Translate(const std::string &lang, const std::string &phrase) const;
 
 	private:

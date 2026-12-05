@@ -148,8 +148,8 @@ namespace schema
 // The reference is const on purpose: an assignment would change the field on the server without ever telling clients.
 // Networked fields that need writing use SCHEMA_FIELD_NETWORKED,
 // anything else has to go through the game's own setter or a hooked call.
-// add_const_t rather than a plain "const type", so that a pointer field ends up a const pointer
-// to a mutable object instead of a mutable pointer to a const object.
+// add_const_t rather than a plain "const type",
+// so that a pointer field ends up a const pointer to a mutable object instead of a mutable pointer to a const object.
 #define SCHEMA_FIELD(type, fieldName) \
 	SCHEMA_FIELD_OFFSET_FN(fieldName) \
 	std::add_const_t<type> &fieldName() \

@@ -23,8 +23,7 @@ namespace sig
 			return nullptr;
 		}
 
-		// KHook reads a whole signature from each start offset without checking `size`,
-		// so only offer starts where a full match still fits.
+		// KHook reads a whole signature from each start offset without checking `size`, so only offer starts where a full match still fits.
 		size_t sigLen = 1;
 		for (const char *p = signature; *p; p++)
 		{

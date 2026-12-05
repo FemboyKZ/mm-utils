@@ -19,8 +19,7 @@
 //
 // Threading: every method is safe from the main (game) thread or a worker thread.
 //  - Build/query calls (CreateMenu, AddItem, SetX, GetX...) run inline under a lock.
-//  - DisplayMenu/CancelMenu off-thread are queued for the next GameFrame,
-//    DisplayMenu then returns true optimistically.
+//  - DisplayMenu/CancelMenu off-thread are queued for the next GameFrame, DisplayMenu then returns true optimistically.
 //  - onSelect/onEnd/onChange callbacks always fire on the main thread.
 //  - DestroyMenu off-thread invalidates the handle at once but skips the Destroyed callback.
 //  - const char * getters alias internal storage, copy them, don't cache.
@@ -409,8 +408,8 @@ public:
 	virtual bool GetCloseOnSelect(MenuHandle menu) = 0;
 
 	// HTML menus: show a selectable "Exit" row at the end of the list (default off).
-	// Useful when the Back key is set to None, it's also auto-shown in that case so a
-	// menu is never left unexitable. Requires SetExitButton(true). No-op for chat menus.
+	// Useful when the Back key is set to None, it's also auto-shown in that case so a menu is never left unexitable.
+	// Requires SetExitButton(true). No-op for chat menus.
 	virtual void SetExitItem(MenuHandle menu, bool enabled) = 0;
 	virtual bool GetExitItem(MenuHandle menu) = 0;
 
@@ -444,8 +443,8 @@ public:
 
 	// Override one HTML style field for this menu (see MenuStyle). Pass "" to inherit the server default.
 	// No-op for chat menus.
-	// GetMenuStyle returns the effective value (override if set, else server default): sizes as the token,
-	// colors as "#RRGGBB", toggles as "1"/"0", templates as the format string.
+	// GetMenuStyle returns the effective value (override if set, else server default):
+	// sizes as the token, colors as "#RRGGBB", toggles as "1"/"0", templates as the format string.
 	// Aliases internal storage, copy it, don't cache. "" for an invalid handle/field.
 	virtual void SetMenuStyle(MenuHandle menu, MenuStyle field, const char *value) = 0;
 	virtual const char *GetMenuStyle(MenuHandle menu, MenuStyle field) = 0;
@@ -513,8 +512,7 @@ public:
 	// Display `menu` to `slot` for `duration` seconds (0 = no timeout).
 	// Replaces any menu the player has open (firing its MenuEnd=Cancelled first).
 	// Returns false for an invalid handle/slot.
-	// Off-thread it returns true once the display is queued, which is not a guarantee it will show
-	// (see the threading note above).
+	// Off-thread it returns true once the display is queued, which is not a guarantee it will show (see the threading note above).
 	virtual bool DisplayMenu(MenuHandle menu, int slot, float duration) = 0;
 
 	// Display `menu` to every connected player for `duration` seconds (0 = no timeout).
@@ -650,8 +648,8 @@ public:
 	// Image tiles. A showcase or studio button without an image takes the rarity and the tag only.
 	// Tokens become class names: letters, digits and dashes.
 
-	// consumer, industrial, milspec, restricted, classified, covert, contraband, highgrade, remarkable, exotic or
-	// extraordinary. "" for none.
+	// consumer, industrial, milspec, restricted, classified, covert, contraband, highgrade, remarkable, exotic or extraordinary.
+	// "" for none.
 	virtual void SetItemRarity(MenuHandle menu, int item, const char *rarity) = 0;
 	virtual const char *GetItemRarity(MenuHandle menu, int item) = 0;
 	// A short label, like "ST". `style` is "orange", "gold" or "" for the plain look.

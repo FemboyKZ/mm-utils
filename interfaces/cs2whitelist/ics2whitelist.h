@@ -45,8 +45,8 @@ public:
 	// Same check as on connect; returns true if whitelist is disabled or slot invalid.
 	virtual bool IsPlayerWhitelisted(int slot) const = 0;
 
-	// Returns true if the given raw entry string (SteamID or IP) is present in
-	// the in-memory whitelist.  The entry is normalised before the lookup.
+	// Returns true if the given raw entry string (SteamID or IP) is present in the in-memory whitelist.
+	// The entry is normalised before the lookup.
 	virtual bool IsEntryWhitelisted(const char *entry) const = 0;
 
 	// Returns the number of entries currently in the in-memory whitelist.

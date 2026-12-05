@@ -137,8 +137,7 @@ inline uint32_t ParseAdminFlagName(const std::string &name)
 }
 
 // Public admin interface for CS2Admin.
-// Provides read-only access to admin status and permission checks,
-// player state queries, and programmatic admin actions.
+// Provides read-only access to admin status and permission checks, player state queries, and programmatic admin actions.
 class ICS2Admin
 {
 public:
@@ -157,8 +156,7 @@ public:
 	virtual bool HasFlag(int slot, uint32_t flag) = 0;
 
 	// Check if a player can use a specific command, considering
-	// the full override chain (group overrides, global overrides,
-	// then default flag).
+	// the full override chain (group overrides, global overrides, then default flag).
 	// commandName: the command without prefix, e.g. "ban".
 	// commandGroup: optional group name, e.g. "admin". Can be nullptr.
 	// defaultFlag: the default required flag if no override applies.

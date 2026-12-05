@@ -6,8 +6,7 @@
 // Flat C ABI over ICS2Menus005 (see ics2menus.h).
 //
 // Callback lifetime: a select/end callback is a function pointer into the host's managed runtime.
-// If the host unloads/hot-reloads its plugin assembly while a menu still exists,
-// cs2menus will call a freed pointer.
+// If the host unloads/hot-reloads its plugin assembly while a menu still exists, cs2menus will call a freed pointer.
 // The host wrapper MUST cs2m_destroy every handle it created on plugin unload. See the C# wrapper.
 
 #if defined(_WIN32)
@@ -23,8 +22,7 @@
 #endif
 
 // Bump when the C ABI below changes incompatibly. Hosts gate on this.
-// New exports appended at the end are backward-compatible (old hosts simply don't call them),
-// so adding one does NOT bump this.
+// New exports appended at the end are backward-compatible, so adding one does NOT bump this.
 // Hosts probe a newer export by symbol (e.g. via NativeLibrary.TryGetExport) rather than gating on the version.
 #define CS2M_ABI_VERSION 2
 

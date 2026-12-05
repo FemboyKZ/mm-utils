@@ -37,7 +37,8 @@ namespace mmu
 	}
 
 	// Quote-aware split on spaces and tabs, with the quotes dropped.
-	// Also the way to read console command args from CCommand::ArgS(). The engine tokenizer breaks on ':', which cuts a SteamID apart.
+	// Also the way to read console command args from CCommand::ArgS().
+	// The engine tokenizer breaks on ':', which cuts a SteamID apart.
 	inline std::vector<std::string> SplitArgs(const std::string &line)
 	{
 		std::vector<std::string> args;

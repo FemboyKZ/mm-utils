@@ -30,8 +30,7 @@ public:
 	// True while a map vote (RTV or end-of-map) is in progress.
 	virtual bool IsVoteActive() = 0;
 
-	// True if the current (or most recent) vote was triggered by !rtv,
-	// as opposed to an end-of-map / nextmap vote.
+	// True if the current (or most recent) vote was triggered by !rtv, as opposed to an end-of-map / nextmap vote.
 	// Only meaningful when a vote is active or a change is scheduled.
 	virtual bool IsRTVVote() = 0;
 
@@ -43,8 +42,7 @@ public:
 	// Number of players who have typed !rtv this map and still count, which spectators don't with IncludeSpectator 0.
 	virtual int GetRTVVoteCount() = 0;
 
-	// Number of !rtv votes required to trigger the vote,
-	// based on the current eligible player count and the configured ratio.
+	// Number of !rtv votes required to trigger the vote, based on the current eligible player count and the configured ratio.
 	virtual int GetRTVVotesNeeded() = 0;
 
 	// True if the player in the given slot has already typed !rtv, whether or not GetRTVVoteCount counts it.

@@ -106,8 +106,7 @@ namespace mmu
 			m_connectCb = cb;
 
 			// Destroy the old connection before m_params is reassigned.
-			// MySQLConnectionInfo holds raw pointers into the m_params strings,
-			// so it must not outlive them.
+			// MySQLConnectionInfo holds raw pointers into the m_params strings, so it must not outlive them.
 			if (m_conn)
 			{
 				m_conn->Destroy();
@@ -361,8 +360,8 @@ namespace mmu
 				return escaped;
 			}
 
-			// The driver's escaper needs a live connection.
-			// A doubled quote reads as a literal quote on both backends. MySQL also treats backslash as an escape, so it gets doubled there.
+			// The driver's escaper needs a live connection. A doubled quote reads as a literal quote on both backends.
+			// MySQL also treats backslash as an escape, so it gets doubled there.
 			std::string out;
 			for (const char *p = str; *p; p++)
 			{

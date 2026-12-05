@@ -42,8 +42,9 @@
 //
 // success: True if the HTTP status was 2xx.
 // statusCode: HTTP status code (0 on transport error).
-// body: Raw response body, null-terminated (never null, empty string when there was no body). Valid only for the duration of this call, copy it to
-// retain. data: Opaque value passed to the originating request.
+// body: Raw response body, null-terminated (never null, empty string when there was no body).
+// Valid only for the duration of this call, copy it to retain.
+// data: Opaque value passed to the originating request.
 typedef void (*FKZResponseCallback)(bool success, int statusCode, const char *body, void *data);
 
 class IFKZApi

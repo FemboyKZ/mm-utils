@@ -12,8 +12,8 @@
 //       CS2ADMIN_FORWARDS_INTERFACE, nullptr, nullptr);
 #define CS2ADMIN_FORWARDS_INTERFACE "ICS2AdminForwards004"
 
-// Opaque handle returned by Register* calls. Pass to the matching Unregister*
-// method to remove a callback. 0 is the invalid/sentinel value.
+// Opaque handle returned by Register* calls. Pass to the matching Unregister* method to remove a callback.
+// 0 is the invalid/sentinel value.
 using ForwardHandle = uint32_t;
 static constexpr ForwardHandle kInvalidForwardHandle = 0;
 

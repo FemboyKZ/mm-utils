@@ -82,9 +82,8 @@ namespace mmu
 				return m_connected;
 			}
 
-			// True while an async connect is in flight.
-			// Retry timers must check this. IsConnected() alone is false during the initial connect,
-			// so a timer gated only on that will fire mid-connect.
+			// True while an async connect is in flight. Retry timers must check this.
+			// IsConnected() alone is false during the initial connect, so a timer gated only on that will fire mid-connect.
 			bool IsConnecting() const
 			{
 				return m_connecting;
