@@ -89,6 +89,8 @@ itself based on [Metamod:Source](https://github.com/alliedmodders/metamod-source
 | `build/package.ambuild`      | PackageScript body: package layout, `.vdf`, `addGameFiles`                         |
 | `build/configure.py`         | The configure entry point                                                          |
 | `build/docker-entrypoint.sh` | Build inside the container `docker-compose.yml` starts                             |
+| `build/plugin.mk`            | Makefile body: `setup`, `build`, `release`, `format`                               |
+| `build/build-windows.cmd`    | MSVC build `make build-windows` runs                                               |
 | `build/ci/*`                 | Composite actions `init`, `linux`, `windows`, `release` for the plugins' workflows |
 
 ASan/TSan build (Linux): `docker compose run --rm build bash ./mm-utils/build/docker-entrypoint.sh --sanitize=address|thread`.
@@ -103,7 +105,7 @@ Add the submodule:
 git submodule add https://github.com/FemboyKZ/mm-utils mm-utils
 ```
 
-AMBuildScript, PackageScript and configure.py run the shared parts in `build/` (see any plugin's for the template).
+AMBuildScript, PackageScript, configure.py and Makefile run the shared parts in `build/` (see any plugin's for the template).
 AMBuildScript, in `additionalIncludes`:
 
 ```python
