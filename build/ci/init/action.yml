@@ -8,4 +8,4 @@ runs:
       shell: bash
       run: |
         git config --global --add safe.directory "*"
-        FORCE=1 bash "${{ github.action_path }}/../../setup.sh"
+        FORCE=1 bash mm-utils/build/setup.sh
