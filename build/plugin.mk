@@ -6,6 +6,14 @@
 # make format     clang-format -i on src/ (CLANG_FORMAT, else PATH, else Visual Studio's C++ Clang tools)
 # Recipes are POSIX sh and GNU make 3.81 (GnuWin32's make on Windows runs them in Git Bash's sh).
 
+# From cmd or PowerShell (no MSYSTEM, which Git Bash sets) each goal reruns in Git Bash.
+ifeq ($(OS)$(MSYSTEM),Windows_NT)
+
+$(or $(MAKECMDGOALS),all):
+	@"$(subst /libexec/git-core,/../bin/bash.exe,$(shell git --exec-path))" -c "make --no-print-directory $@"
+
+else
+
 ifeq ($(OS),Windows_NT)
 PYTHON ?= python
 else
@@ -72,3 +80,5 @@ format:
 	if [ -z "$$cf" ]; then echo "format: no clang-format (CLANG_FORMAT, PATH, or Visual Studio's C++ Clang tools)"; exit 1; fi; \
 	"$$cf" --version; \
 	find src \( -name '*.cpp' -o -name '*.h' \) -exec "$$cf" -i {} +
+
+endif
