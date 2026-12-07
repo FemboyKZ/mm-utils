@@ -51,32 +51,35 @@ namespace mmu
 			{
 				Idle,
 				Waiting,
-				Started,        // Steam confirmed a CS2 map and the download began
-				Announce,       // still waiting, progress interval elapsed
-				Settled,        // downloaded, change map now
-				TimedOut,       // lookup or download still unfinished at the deadline
-				Rejected,       // Steam does not know the id, or it is not a CS2 map
-				StartFailed,    // no download could be started
-				DownloadFailed, // Steam reported the download as failed
-				ChangeFailed,   // the map never changed after a watched host_workshop_map
+				Started,          // Steam confirmed a CS2 map and the download began
+				Announce,         // still waiting, progress interval elapsed
+				SteamWaiting,     // Steam unreachable, retried once it is back; once per change
+				Settled,          // downloaded, change map now
+				TimedOut,         // lookup or download still unfinished at the deadline
+				SteamUnavailable, // Steam still unreachable at the deadline
+				Rejected,         // Steam does not know the id, or it is not a CS2 map
+				StartFailed,      // no download could be started
+				DownloadFailed,   // Steam reported the download as failed
+				ChangeFailed,     // the map never changed after a watched host_workshop_map
 			};
 
 			// Asks Steam what the addon is. The download starts from Poll once the answer says CS2 map.
-			// Returns false and arms nothing when timeoutSecs <= 0 or the question could not be sent.
+			// Returns false and arms nothing when timeoutSecs <= 0, or the question could not be sent while logged on.
 			bool Begin(uint64_t fileId, float timeoutSecs, float announceInterval = 10.0f);
 
 			// Call right after issuing host_workshop_map, does nothing when the engine's workshop manager is out of reach.
 			// Poll then announces while the engine fetches an update of its own, and returns ChangeFailed if the map never changes.
 			void WatchEngine(uint64_t fileId, float announceInterval = 10.0f);
 
-			// Waiting, Started and Announce keep the state. Every other status clears it, so each is returned once.
+			// Waiting, Started, Announce and SteamWaiting keep the state. Every other status clears it, so each is returned once.
 			Status Poll();
 
 			// False when Steam reports no transfer.
 			bool Percent(int &outPercent) const
 			{
 				uint64_t done = 0, total = 0;
-				if (m_phase == Phase::Idle || !DownloadProgress(m_fileId, done, total) || total == 0)
+				// A failed transfer can leave its byte counts behind.
+				if (m_phase == Phase::Idle || m_retryAt > 0.0 || !DownloadProgress(m_fileId, done, total) || total == 0)
 				{
 					return false;
 				}
@@ -114,12 +117,23 @@ namespace mmu
 				Hosting,
 			};
 
+			Status PollQuery(double now);
+			Status PollDownload(double now);
+			Status PollRetry(double now);
+			Status IssueDownload(double now);
+
+			bool SendQuery();
 			void ReleaseQuery();
 			void ResetState();
 
 			// A failed download ends the wait at once instead of running out the timeout.
 			STEAM_GAMESERVER_CALLBACK_MANUAL(PendingDownload, OnDownloadResult, DownloadItemResult_t, m_downloadResult);
-			bool m_downloadFailed = false;
+			bool m_resultRegistered = false;
+			EResult m_downloadResultCode = k_EResultOK;
+
+			// Nonzero while waiting for Steam.
+			double m_retryAt = 0.0;
+			bool m_waitReported = false;
 
 			Phase m_phase = Phase::Idle;
 			uint64_t m_fileId = 0;

@@ -132,6 +132,32 @@ namespace
 	// Also covers the frame the command sits queued.
 	const double kChangeGraceSecs = 10.0;
 
+	const double kRetryDelaySecs = 5.0;
+
+	bool SteamLoggedOn()
+	{
+		ISteamGameServer *pServer = SteamGameServer();
+		return pServer && pServer->BLoggedOn();
+	}
+
+	bool IsTransient(EResult result)
+	{
+		switch (result)
+		{
+			case k_EResultNoConnection:
+			case k_EResultBusy:
+			case k_EResultTimeout:
+			case k_EResultServiceUnavailable:
+			case k_EResultConnectFailed:
+			case k_EResultRemoteDisconnect:
+			case k_EResultTryAnotherCM:
+			case k_EResultRateLimitExceeded:
+				return true;
+			default:
+				return false;
+		}
+	}
+
 	// True while Steam is fetching any addon the ACF or the content folder knows about.
 	bool AnyDownloadInFlight(KeyValues *pACF, ISteamUGC *pUGC)
 	{
@@ -423,14 +449,41 @@ namespace mmu
 
 		bool PendingDownload::Begin(uint64_t fileId, float timeoutSecs, float announceInterval)
 		{
-			ISteamUGC *pUGC = SteamGameServerUGC();
-			if (timeoutSecs <= 0.0f || fileId == 0 || !pUGC)
+			if (timeoutSecs <= 0.0f || fileId == 0 || !SteamGameServerUGC())
 			{
 				return false;
 			}
 			Clear();
 
-			PublishedFileId_t id = fileId;
+			const double now = Plat_FloatTime();
+			m_phase = Phase::Querying;
+			m_fileId = fileId;
+			m_deadline = now + timeoutSecs;
+			m_announceInterval = announceInterval;
+			m_nextAnnounce = now + announceInterval;
+
+			if (!SendQuery())
+			{
+				if (SteamLoggedOn())
+				{
+					ResetState();
+					return false;
+				}
+				MMU_LOG_WARN("Workshop: Steam is unreachable, looking up %llu once it is back.\n", static_cast<unsigned long long>(fileId));
+				m_retryAt = now + kRetryDelaySecs;
+			}
+			return true;
+		}
+
+		bool PendingDownload::SendQuery()
+		{
+			ISteamUGC *pUGC = SteamGameServerUGC();
+			if (!pUGC)
+			{
+				return false;
+			}
+
+			PublishedFileId_t id = m_fileId;
 			UGCQueryHandle_t hQuery = pUGC->CreateQueryUGCDetailsRequest(&id, 1);
 			SteamAPICall_t hCall = hQuery != k_UGCQueryHandleInvalid ? pUGC->SendQueryUGCRequest(hQuery) : k_uAPICallInvalid;
 			if (hCall == k_uAPICallInvalid)
@@ -442,15 +495,9 @@ namespace mmu
 				return false;
 			}
 
-			const double now = Plat_FloatTime();
-			m_phase = Phase::Querying;
-			m_fileId = fileId;
 			m_pQueryUGC = pUGC;
 			m_hQuery = hQuery;
 			m_hCall = hCall;
-			m_deadline = now + timeoutSecs;
-			m_announceInterval = announceInterval;
-			m_nextAnnounce = now + announceInterval;
 			return true;
 		}
 
@@ -474,6 +521,7 @@ namespace mmu
 		PendingDownload::Status PendingDownload::Poll()
 		{
 			const double now = Plat_FloatTime();
+			Status status = Status::Waiting;
 
 			switch (m_phase)
 			{
@@ -481,64 +529,11 @@ namespace mmu
 					return Status::Idle;
 
 				case Phase::Querying:
-				{
-					ISteamUtils *pUtils = SteamGameServerUtils();
-					bool failed = false;
-					if (!pUtils || !pUtils->IsAPICallCompleted(m_hCall, &failed))
-					{
-						break;
-					}
-
-					SteamUGCQueryCompleted_t result = {};
-					SteamUGCDetails_t details = {};
-					bool found = !failed && pUtils->GetAPICallResult(m_hCall, &result, sizeof(result), SteamUGCQueryCompleted_t::k_iCallback, &failed)
-								 && !failed && result.m_eResult == k_EResultOK && result.m_unNumResultsReturned > 0
-								 && m_pQueryUGC->GetQueryUGCResult(m_hQuery, 0, &details) && details.m_eResult == k_EResultOK;
-					ReleaseQuery();
-
-					if (!found || details.m_nConsumerAppID != 730 || details.m_eFileType == k_EWorkshopFileTypeCollection || details.m_bBanned)
-					{
-						Clear();
-						return Status::Rejected;
-					}
-
-					// Control characters would let a title inject chat colours.
-					for (const char *c = details.m_rgchTitle; *c; ++c)
-					{
-						if (static_cast<unsigned char>(*c) >= ' ')
-						{
-							m_title += *c;
-						}
-					}
-
-					// Without this Steam may still think a deleted map is installed and download nothing.
-					EnsureWorkshopMapReady(std::to_string(m_fileId));
-					if (!StartDownload(m_fileId))
-					{
-						Clear();
-						return Status::StartFailed;
-					}
-					if (ExcludeFromCleaner(m_fileId))
-					{
-						m_cleanerExcluded = m_fileId;
-					}
-					m_downloadResult.Register(this, &PendingDownload::OnDownloadResult);
-					m_phase = Phase::Downloading;
-					return Status::Started;
-				}
+					status = m_retryAt > 0.0 ? PollRetry(now) : PollQuery(now);
+					break;
 
 				case Phase::Downloading:
-					if (m_downloadFailed)
-					{
-						Clear();
-						return Status::DownloadFailed;
-					}
-					if (DownloadSettled(m_fileId))
-					{
-						// Not Clear, the exclusion has to outlast the caller's host_workshop_map.
-						ResetState();
-						return Status::Settled;
-					}
+					status = m_retryAt > 0.0 ? PollRetry(now) : PollDownload(now);
 					break;
 
 				case Phase::Hosting:
@@ -550,11 +545,24 @@ namespace mmu
 					break;
 			}
 
+			if (status != Status::Waiting)
+			{
+				return status;
+			}
+
 			if (now >= m_deadline)
 			{
-				const bool hosting = m_phase == Phase::Hosting;
+				// A cut-off transfer can hang without reporting a failure.
+				if (m_phase == Phase::Hosting)
+				{
+					status = Status::ChangeFailed;
+				}
+				else
+				{
+					status = m_retryAt > 0.0 || !SteamLoggedOn() ? Status::SteamUnavailable : Status::TimedOut;
+				}
 				Clear();
-				return hosting ? Status::ChangeFailed : Status::TimedOut;
+				return status;
 			}
 			if (now >= m_nextAnnounce)
 			{
@@ -562,6 +570,142 @@ namespace mmu
 				return Status::Announce;
 			}
 			return Status::Waiting;
+		}
+
+		PendingDownload::Status PendingDownload::PollQuery(double now)
+		{
+			ISteamUtils *pUtils = SteamGameServerUtils();
+			bool failed = false;
+			if (!pUtils || !pUtils->IsAPICallCompleted(m_hCall, &failed))
+			{
+				return Status::Waiting;
+			}
+
+			SteamUGCQueryCompleted_t result = {};
+			SteamUGCDetails_t details = {};
+			bool transient = false;
+			bool found = false;
+			if (failed || !pUtils->GetAPICallResult(m_hCall, &result, sizeof(result), SteamUGCQueryCompleted_t::k_iCallback, &failed) || failed)
+			{
+				ESteamAPICallFailure reason = pUtils->GetAPICallFailureReason(m_hCall);
+				transient = reason == k_ESteamAPICallFailureSteamGone || reason == k_ESteamAPICallFailureNetworkFailure;
+			}
+			else if (result.m_eResult != k_EResultOK)
+			{
+				transient = IsTransient(result.m_eResult);
+			}
+			else if (result.m_unNumResultsReturned > 0 && m_pQueryUGC->GetQueryUGCResult(m_hQuery, 0, &details))
+			{
+				found = details.m_eResult == k_EResultOK;
+				transient = IsTransient(details.m_eResult);
+			}
+			ReleaseQuery();
+
+			if (transient)
+			{
+				MMU_LOG_WARN("Workshop: Steam could not be reached to look up %llu, asking again once it can.\n",
+							 static_cast<unsigned long long>(m_fileId));
+				m_retryAt = now + kRetryDelaySecs;
+				return Status::Waiting;
+			}
+
+			if (!found || details.m_nConsumerAppID != 730 || details.m_eFileType == k_EWorkshopFileTypeCollection || details.m_bBanned)
+			{
+				Clear();
+				return Status::Rejected;
+			}
+
+			// Control characters would let a title inject chat colours.
+			for (const char *c = details.m_rgchTitle; *c; ++c)
+			{
+				if (static_cast<unsigned char>(*c) >= ' ')
+				{
+					m_title += *c;
+				}
+			}
+
+			m_phase = Phase::Downloading;
+			if (ExcludeFromCleaner(m_fileId))
+			{
+				m_cleanerExcluded = m_fileId;
+			}
+			m_downloadResult.Register(this, &PendingDownload::OnDownloadResult);
+			m_resultRegistered = true;
+
+			if (IssueDownload(now) == Status::StartFailed)
+			{
+				return Status::StartFailed;
+			}
+			return Status::Started;
+		}
+
+		PendingDownload::Status PendingDownload::PollDownload(double now)
+		{
+			if (m_downloadResultCode != k_EResultOK)
+			{
+				const EResult failure = m_downloadResultCode;
+				m_downloadResultCode = k_EResultOK;
+				if (!IsTransient(failure))
+				{
+					Clear();
+					return Status::DownloadFailed;
+				}
+				MMU_LOG_WARN("Workshop: downloading %llu again once Steam can be reached.\n", static_cast<unsigned long long>(m_fileId));
+				m_retryAt = now + kRetryDelaySecs;
+				return Status::Waiting;
+			}
+			if (DownloadSettled(m_fileId))
+			{
+				// Not Clear, the exclusion has to outlast the caller's host_workshop_map.
+				ResetState();
+				return Status::Settled;
+			}
+			return Status::Waiting;
+		}
+
+		PendingDownload::Status PendingDownload::PollRetry(double now)
+		{
+			if (!m_waitReported)
+			{
+				m_waitReported = true;
+				return Status::SteamWaiting;
+			}
+			if (now < m_retryAt || !SteamLoggedOn())
+			{
+				return Status::Waiting;
+			}
+
+			m_retryAt = 0.0;
+			MMU_LOG_INFO("Workshop: Steam is reachable, retrying %llu.\n", static_cast<unsigned long long>(m_fileId));
+			if (m_phase == Phase::Downloading)
+			{
+				// Not DownloadSettled: the failed transfer may have left a partial vpk.
+				return IssueDownload(now);
+			}
+			if (!SendQuery())
+			{
+				m_retryAt = now + kRetryDelaySecs;
+			}
+			return Status::Waiting;
+		}
+
+		PendingDownload::Status PendingDownload::IssueDownload(double now)
+		{
+			// Without this Steam may still think a deleted map is installed and download nothing.
+			EnsureWorkshopMapReady(std::to_string(m_fileId));
+			if (StartDownload(m_fileId))
+			{
+				return Status::Waiting;
+			}
+			// DownloadItem also refuses while the server is logged off.
+			if (!SteamLoggedOn())
+			{
+				MMU_LOG_WARN("Workshop: Steam is unreachable, downloading %llu once it is back.\n", static_cast<unsigned long long>(m_fileId));
+				m_retryAt = now + kRetryDelaySecs;
+				return Status::Waiting;
+			}
+			Clear();
+			return Status::StartFailed;
 		}
 
 		void PendingDownload::ReleaseQuery()
@@ -577,24 +721,28 @@ namespace mmu
 
 		void PendingDownload::OnDownloadResult(DownloadItemResult_t *pResult)
 		{
-			if (m_phase != Phase::Downloading || pResult->m_nPublishedFileId != m_fileId || pResult->m_eResult == k_EResultOK)
+			// While waiting, a result is someone else's request.
+			if (m_phase != Phase::Downloading || m_retryAt > 0.0 || pResult->m_nPublishedFileId != m_fileId || pResult->m_eResult == k_EResultOK)
 			{
 				return;
 			}
 			MMU_LOG_WARN("Workshop: Steam failed to download %llu, result %d.\n", static_cast<unsigned long long>(m_fileId),
 						 static_cast<int>(pResult->m_eResult));
-			m_downloadFailed = true;
+			m_downloadResultCode = pResult->m_eResult;
 		}
 
 		void PendingDownload::ResetState()
 		{
 			ReleaseQuery();
 			// Unregister calls into Steam even when nothing is registered.
-			if (m_phase == Phase::Downloading)
+			if (m_resultRegistered)
 			{
 				m_downloadResult.Unregister();
+				m_resultRegistered = false;
 			}
-			m_downloadFailed = false;
+			m_downloadResultCode = k_EResultOK;
+			m_retryAt = 0.0;
+			m_waitReported = false;
 			m_phase = Phase::Idle;
 			m_fileId = 0;
 			m_title.clear();
