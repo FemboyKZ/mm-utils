@@ -108,13 +108,12 @@ namespace
 		}
 
 		auto cutoff = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * g_setup.retentionDays);
-		for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
+		// increment(ec) and is_regular_file(ec): the throwing forms would end the server on a filesystem error.
+		for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
 		{
-			if (ec)
-			{
-				break;
-			}
-			if (!entry.is_regular_file())
+			const std::filesystem::directory_entry &entry = *it;
+			std::error_code entryEc;
+			if (!entry.is_regular_file(entryEc))
 			{
 				continue;
 			}
@@ -123,16 +122,10 @@ namespace
 			{
 				continue;
 			}
-			auto writeTime = entry.last_write_time(ec);
-			if (ec)
+			auto writeTime = entry.last_write_time(entryEc);
+			if (!entryEc && writeTime < cutoff)
 			{
-				ec.clear();
-				continue;
-			}
-			if (writeTime < cutoff)
-			{
-				std::filesystem::remove(path, ec);
-				ec.clear();
+				std::filesystem::remove(path, entryEc);
 			}
 		}
 	}
