@@ -65,7 +65,7 @@ public:
 	// Clean name of the map currently running.
 	virtual const char *GetCurrentMap() = 0;
 
-	// The label !nominate shows for `index`, KZ tiers in chat colors. disabled greys the text after the tiers.
+	// The label !nominate shows for `index`, plain text with the KZ tiers. `disabled` is unused.
 	// Valid until the next call.
 	virtual const char *GetMapMenuLabel(int index, bool disabled) = 0;
 
@@ -73,7 +73,7 @@ public:
 	// The map keeps running and players are told. Does nothing when neither is under way.
 	virtual void CancelVote() = 0;
 
-	// !nominate's table. False without mm-cs2menus or maps. Call CloseMapMenus from your Unload().
+	// !nominate's map list. False without mm-cs2menus or maps. Call CloseMapMenus from your Unload().
 	virtual bool ShowMapMenu(PluginId owner, int slot, const char *title, bool push, RTVMapPickFn onPick) = 0;
 	// A menu still open then picks nothing.
 	virtual void CloseMapMenus(PluginId owner) = 0;

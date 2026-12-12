@@ -20,6 +20,21 @@ namespace mmu
 			MMU_LOG_WARN("%s > %s: unknown key, check its spelling.\n", section.c_str(), key.c_str());
 		}
 
+		// mm-cs2menus' removed menu style keys, Menu > Type and Nav*, before that General > MenuType and MenuNav*.
+		// Warns that one is no longer used, false for any other key.
+		inline bool WarnRemovedMenuKey(const std::string &section, const std::string &key)
+		{
+			const std::string s = str::ToLower(section);
+			const std::string k = str::ToLower(key);
+			const bool removed =
+				(s == "menu" && (k == "type" || k.rfind("nav", 0) == 0)) || (s == "general" && (k == "menutype" || k.rfind("menunav", 0) == 0));
+			if (removed)
+			{
+				MMU_LOG_WARN("%s > %s: no longer used, remove it.\n", section.c_str(), key.c_str());
+			}
+			return removed;
+		}
+
 		// A non-number keeps `out`, with a warning.
 		inline void ApplyIntValue(const std::string &key, const std::string &value, int &out)
 		{

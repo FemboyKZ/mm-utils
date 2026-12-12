@@ -6,22 +6,13 @@
 #include "interfaces/interface_bridge.h"
 
 #include <algorithm>
-#include <string>
 #include <vector>
 
-// A consumer plugin's link to mm-cs2menus for one-shot menus.
-// Tracks what it shows per slot, so every menu is freed when its display ends and cancelled when this plugin unloads.
+// A consumer plugin's link to mm-cs2menus.
+// Tracks the menus it shows per slot, so they are cancelled when this plugin unloads. Game thread only.
 class CS2MenusClient
 {
 public:
-	// How Present puts a menu on screen, see ICS2Menus.
-	enum class Show
-	{
-		Display, // DisplayMenu, a fresh display
-		Push,    // PushMenu, on top of the current menu with Back to it
-		Replace, // ReplaceMenu, in place of the current menu
-	};
-
 	CS2MenusClient() : m_menus(CS2MENUS_INTERFACE) {}
 
 	// Call from AllPluginsLoaded, OnPluginLoad and OnPluginUnload.
@@ -45,15 +36,10 @@ public:
 			for (int i = 0; i < MAXPLAYERS; i++)
 			{
 				HideNotice(i);
-				// CancelMenu ends the display and its whole history, whose end callbacks forget and destroy each menu.
+				// Ends the display and its whole history, whose end callbacks forget each menu.
 				if (!m_live[i].empty())
 				{
 					m_menus->CancelMenu(i);
-				}
-				// Anything left was never on screen.
-				for (MenuHandle menu : std::vector<MenuHandle>(m_live[i]))
-				{
-					m_menus->DestroyMenu(menu);
 				}
 			}
 		}
@@ -64,6 +50,12 @@ public:
 	bool Available() const
 	{
 		return m_menus.Available();
+	}
+
+	// Asks Metamod again. In Unload before using the pointer: meta clear can have unloaded mm-cs2menus first, unannounced.
+	bool Revalidate()
+	{
+		return m_menus.Revalidate();
 	}
 
 	// Null when unloaded, check Available() first.
@@ -82,63 +74,37 @@ public:
 		return m_menus.Available();
 	}
 
-	// Shows a menu built on Get() and destroys it once its display ends, after `onEnd` runs.
-	// A menu in a history ends when the whole display does, or when it drops out of the history.
-	// A refused display destroys it at once and returns false. `slot` must be in 0..MAXPLAYERS-1.
-	bool Present(int slot, MenuHandle menu, float duration, MenuEndFn onEnd = nullptr, Show how = Show::Display)
+	// ICS2Menus::Show, remembering the menu until its end. `slot` must be in 0..MAXPLAYERS-1.
+	MenuHandle Show(int slot, MenuSpec spec, MenuShow how = MenuShow::Display)
 	{
-		m_menus->SetMenuEndCallback(menu,
-									[this, onEnd](MenuHandle ended, int s, MenuEndReason reason)
-									{
-										Forget(s, ended);
-										if (m_menus)
-										{
-											m_menus->DestroyMenu(ended);
-										}
-										if (onEnd)
-										{
-											onEnd(ended, s, reason);
-										}
-									});
-
-		// Recorded before showing, since that can end other menus of this slot whose end callbacks run meanwhile.
-		m_live[slot].push_back(menu);
-		const bool shown = how == Show::Push      ? m_menus->PushMenu(menu, slot, duration)
-						   : how == Show::Replace ? m_menus->ReplaceMenu(menu, slot, duration)
-												  : m_menus->DisplayMenu(menu, slot, duration);
-		if (!shown)
+		Track(spec);
+		// Not in a Show from an end callback inside another Show, whose record it would lose.
+		if (m_showing++ == 0)
 		{
-			// Refused (a host menu owns the slot), so no end callback will ever free it.
-			Forget(slot, menu);
-			m_menus->DestroyMenu(menu);
-			return false;
+			m_endedUntracked.clear();
 		}
-		return true;
+		const MenuHandle menu = m_menus->Show(slot, spec, how);
+		m_showing--;
+		// Another menu's end callback can end this one before Show returns.
+		const bool ended = std::find(m_endedUntracked.begin(), m_endedUntracked.end(), menu) != m_endedUntracked.end();
+		if (menu != kInvalidMenuHandle && !ended)
+		{
+			m_live[slot].push_back(menu);
+		}
+		return menu;
+	}
+
+	// ICS2Menus::Update. The spec's onEnd replaces the one Show wrapped, so it is wrapped again.
+	bool Update(MenuHandle menu, MenuSpec spec)
+	{
+		Track(spec);
+		return m_menus->Update(menu, spec);
 	}
 
 	// One of ours on screen or in the slot's history.
 	bool Owns(int slot, MenuHandle menu) const
 	{
 		return mmu::ValidSlot(slot) && std::find(m_live[slot].begin(), m_live[slot].end(), menu) != m_live[slot].end();
-	}
-
-	// Page labels skip map prefixes like "kz_".
-	void SetMapListStyle(MenuHandle menu)
-	{
-		m_menus->SetMenuStyle(menu, MenuStyle::PagePrefixDelimiter, "_");
-		m_menus->SetMenuTextFeatures(menu, kMenuTextIndex);
-	}
-
-	// Valid while `strings` is.
-	static std::vector<const char *> Labels(const std::vector<std::string> &strings)
-	{
-		std::vector<const char *> out;
-		out.reserve(strings.size());
-		for (const std::string &s : strings)
-		{
-			out.push_back(s.c_str());
-		}
-		return out;
 	}
 
 	// Shutdown hides it.
@@ -157,13 +123,33 @@ public:
 	}
 
 private:
+	// The menu is forgotten at its end, before the plugin's onEnd runs.
+	void Track(MenuSpec &spec)
+	{
+		spec.onEnd = [this, onEnd = std::move(spec.onEnd)](MenuHandle ended, int s, MenuEndReason reason)
+		{
+			Forget(s, ended);
+			if (onEnd)
+			{
+				onEnd(ended, s, reason);
+			}
+		};
+	}
+
 	void Forget(int slot, MenuHandle menu)
 	{
-		if (mmu::ValidSlot(slot))
+		if (!mmu::ValidSlot(slot))
 		{
-			std::vector<MenuHandle> &live = m_live[slot];
-			live.erase(std::remove(live.begin(), live.end(), menu), live.end());
+			return;
 		}
+		std::vector<MenuHandle> &live = m_live[slot];
+		const auto at = std::find(live.begin(), live.end(), menu);
+		if (at == live.end())
+		{
+			m_endedUntracked.push_back(menu);
+			return;
+		}
+		live.erase(at);
 	}
 
 	void ClearHandles()
@@ -177,6 +163,9 @@ private:
 	mmu::InterfaceBridge<ICS2Menus> m_menus;
 	// Menus of ours that are on screen or in a slot's history.
 	std::vector<MenuHandle> m_live[MAXPLAYERS];
+	// Ended before Show put them in m_live, see Show.
+	std::vector<MenuHandle> m_endedUntracked;
+	int m_showing = 0;
 };
 
 #endif // _INCLUDE_CS2MENUS_MENUS_CLIENT_H_

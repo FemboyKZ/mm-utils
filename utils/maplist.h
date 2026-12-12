@@ -30,7 +30,7 @@ namespace mmu
 	}
 
 	// Length of a leading map prefix like "kz_", "bkz_" or "surf_", 0 without one.
-	// Same rule as mm-cs2menus' MenuStyle::PagePrefixDelimiter "_".
+	// Same rule as mm-cs2menus' MenuSpec::indexDelimiter '_'.
 	inline size_t MapPrefixLength(const std::string &name)
 	{
 		for (size_t i = 0; i < name.size() && i <= 5; i++)
