@@ -335,7 +335,8 @@ public:
 	}
 
 	// Told to every listener. `slot` works with the skin, pick, patch, pet and graffiti natives until the call returns.
-	// It's the player's own slot if they joined meanwhile, -1 when the read failed. Offline writes are neither asked nor told.
+	// It's the player's own slot if they joined meanwhile, -1 when the read failed or they're still loading in.
+	// Offline writes are neither asked nor told.
 	virtual void OnOfflinePlayer(uint64_t /*steamID64*/, int /*slot*/) {}
 
 	// Asked like OnSkinChange. `patch` 0 takes the one in `patchSlot` off.
