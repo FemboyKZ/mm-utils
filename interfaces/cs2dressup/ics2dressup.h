@@ -292,7 +292,7 @@ public:
 	// Also after !wsreload and ReloadPlayer.
 	virtual void OnPlayerLoaded(int /*slot*/) {}
 
-	// Block refuses the write without a word to the player.
+	// Block refuses the write without a word to the player, and the listeners after it aren't asked.
 	// Equipping a saved loadout and !wsreset ask for each pick, skin, patch, pet and graffiti they change, one Block refuses the lot.
 	// `skin` is null to take it off.
 	virtual DressupResult OnSkinChange(int /*slot*/, int /*team*/, int /*defIndex*/, const DressupSkin * /*skin*/)
@@ -328,7 +328,7 @@ public:
 	virtual void OnPreview(int /*slot*/, bool /*open*/) {}
 
 	// Slot -1 is the server console. `command` is COMMANDS.md's name without a prefix.
-	// Fires after the command's permission check. Block stops it silently.
+	// Fires before the command runs. Block stops it silently.
 	virtual DressupResult OnCommand(int /*slot*/, const char * /*command*/, const char * /*args*/)
 	{
 		return DressupResult::Allow;
