@@ -289,7 +289,7 @@ public:
 	// Also after !wsreload.
 	virtual void OnItemsLoaded() {}
 
-	// Also after !wsreload and ReloadPlayer.
+	// Also after ReloadPlayer, and !wsreload with a database.
 	virtual void OnPlayerLoaded(int /*slot*/) {}
 
 	// Block refuses the write without a word to the player, and the listeners after it aren't asked.
