@@ -43,7 +43,7 @@ namespace mmu
 	} // namespace gamedata
 
 	// Null when the signature misses or matches twice, which it logs.
-	inline IGameEventManager2 *FindGameEventManager()
+	inline IGameEventManager2 *FindGameEventManager(const char *signature = gamedata::kGameEventManagerSig)
 	{
 		void *base = nullptr;
 		size_t size = 0;
@@ -53,7 +53,7 @@ namespace mmu
 			return nullptr;
 		}
 		bool multiple = false;
-		void *insn = sig::FindSignatureUnique(base, size, gamedata::kGameEventManagerSig, multiple);
+		void *insn = sig::FindSignatureUnique(base, size, signature, multiple);
 		if (!insn || multiple)
 		{
 			MMU_LOG_WARN("GameEventManager signature %s.\n", insn ? "matched multiple times" : "not found");
