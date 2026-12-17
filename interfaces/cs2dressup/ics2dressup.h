@@ -327,7 +327,7 @@ public:
 	// While one is open the player is frozen and, by core.cfg's defaults, takes no damage and isn't drawn.
 	virtual void OnPreview(int /*slot*/, bool /*open*/) {}
 
-	// Slot -1 is the server console. `command` is COMMANDS.md's name without a prefix.
+	// Slot -1 is the server console. `command` is the name in cs2dressup's docs/commands.md, without a prefix.
 	// Fires before the command runs. Block stops it silently.
 	virtual DressupResult OnCommand(int /*slot*/, const char * /*command*/, const char * /*args*/)
 	{
@@ -470,7 +470,7 @@ public:
 	// Like !guns, the weapon in that slot drops.
 	virtual bool GiveWeapon(int slot, int defIndex) = 0;
 	// As if the player typed it: permissions, the cooldown and OnCommand apply. Slot -1 is the server console.
-	// `command` without a prefix, `args` as in COMMANDS.md or null.
+	// `command` without a prefix, `args` as in docs/commands.md or null.
 	virtual bool RunCommand(int slot, const char *command, const char *args) = 0;
 };
 
