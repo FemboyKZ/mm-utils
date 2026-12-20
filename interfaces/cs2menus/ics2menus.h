@@ -252,7 +252,8 @@ using MenuNoticeFn = std::function<void(int slot)>;
 using MenuInputCancelFn = std::function<void(MenuHandle menu, int slot)>;
 
 // ================================ API =================================
-// Off the game thread Show, Update and GetActiveMenu run, the void calls are queued to the next frame and the other bool calls are refused (false).
+// Off the game thread Show and GetActiveMenu run, Update (true while the menu lasts) and the void calls are queued to the next frame,
+// and the other bool calls are refused (false).
 // Don't wait on a thread that calls this API from inside a callback: the lock is held there.
 
 class ICS2Menus

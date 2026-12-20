@@ -77,6 +77,10 @@ public:
 	// ICS2Menus::Show, remembering the menu until its end. `slot` must be in 0..MAXPLAYERS-1.
 	MenuHandle Show(int slot, MenuSpec spec, MenuShow how = MenuShow::Display)
 	{
+		if (!m_menus)
+		{
+			return kInvalidMenuHandle;
+		}
 		Track(spec);
 		// Not in a Show from an end callback inside another Show, whose record it would lose.
 		if (m_showing++ == 0)
@@ -97,6 +101,10 @@ public:
 	// ICS2Menus::Update. The spec's onEnd replaces the one Show wrapped, so it is wrapped again.
 	bool Update(MenuHandle menu, MenuSpec spec)
 	{
+		if (!m_menus)
+		{
+			return false;
+		}
 		Track(spec);
 		return m_menus->Update(menu, spec);
 	}
@@ -110,7 +118,7 @@ public:
 	// Shutdown hides it.
 	bool ShowNotice(int slot, const char *title, const char *text, const char *hint, float seconds, MenuNoticeFn onMouse1)
 	{
-		return m_menus->ShowNotice(slot, title, text, hint, seconds, std::move(onMouse1));
+		return m_menus && m_menus->ShowNotice(slot, title, text, hint, seconds, std::move(onMouse1));
 	}
 
 	// Only ours, plugins share a slot's one notice.
@@ -146,7 +154,10 @@ private:
 		const auto at = std::find(live.begin(), live.end(), menu);
 		if (at == live.end())
 		{
-			m_endedUntracked.push_back(menu);
+			if (m_showing > 0)
+			{
+				m_endedUntracked.push_back(menu);
+			}
 			return;
 		}
 		live.erase(at);
