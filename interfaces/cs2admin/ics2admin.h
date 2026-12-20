@@ -166,8 +166,8 @@ public:
 	// Returns 0 if the player is not an admin or the slot is invalid.
 	virtual int GetAdminImmunity(int slot) = 0;
 
-	// Check if sourceAdmin has higher immunity than targetAdmin.
-	// Useful for determining if one admin can act on another.
+	// Whether sourceSlot may act on targetSlot, by the rule cs2admin's own commands use:
+	// the console (-1), root and acting on yourself always may, a target with immunity 0 always can be targeted, otherwise strictly higher.
 	virtual bool HasHigherImmunity(int sourceSlot, int targetSlot) = 0;
 
 	// Player state queries

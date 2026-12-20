@@ -10,7 +10,7 @@
 // Other Metamod plugins can acquire this interface via:
 //   ICS2AdminForwards *fwd = (ICS2AdminForwards *)g_SMAPI->MetaFactory(
 //       CS2ADMIN_FORWARDS_INTERFACE, nullptr, nullptr);
-#define CS2ADMIN_FORWARDS_INTERFACE "ICS2AdminForwards004"
+#define CS2ADMIN_FORWARDS_INTERFACE "ICS2AdminForwards005"
 
 // Opaque handle returned by Register* calls. Pass to the matching Unregister* method to remove a callback.
 // 0 is the invalid/sentinel value.
@@ -23,6 +23,10 @@ static constexpr ForwardHandle kInvalidForwardHandle = 0;
 // Ban/Unban
 using OnBanPlayerFn = std::function<bool(int targetSlot, int adminSlot, int timeMinutes, const char *reason)>;
 using OnUnbanPlayerFn = std::function<void(const char *authid, int adminSlot)>;
+// A SteamID ban that skips OnBanPlayer, the player being offline (!addban). authid is STEAM_0:Y:Z.
+using OnAddBanFn = std::function<bool(const char *authid, int adminSlot, int timeMinutes, const char *reason)>;
+using OnBanIPFn = std::function<bool(const char *ip, int adminSlot, int timeMinutes, const char *reason)>;
+using OnUnbanIPFn = std::function<void(const char *ip, int adminSlot)>;
 
 // Mute/Gag/Silence. timeMinutes is 0 for permanent, -1 for a session-only block.
 using OnMutePlayerFn = std::function<bool(int targetSlot, int adminSlot, int timeMinutes, const char *reason)>;
@@ -49,6 +53,10 @@ using OnReportPlayerFn = std::function<void(int reporterSlot, int targetSlot, co
 
 // Admin check
 using OnClientPreAdminCheckFn = std::function<void(int slot)>;
+// Rights assigned, or changed by !adminpass.
+using OnClientPostAdminCheckFn = std::function<void(int slot)>;
+// A reload applied new admin data to everyone online.
+using OnAdminsReloadedFn = std::function<void()>;
 
 class ICS2AdminForwards
 {
@@ -89,6 +97,18 @@ public:
 	virtual void UnregisterOnClientConnected(ForwardHandle handle) = 0;
 	virtual void UnregisterOnClientDisconnect(ForwardHandle handle) = 0;
 	virtual void UnregisterOnClientAuthorized(ForwardHandle handle) = 0;
+
+	virtual ForwardHandle RegisterOnAddBan(PluginId owner, OnAddBanFn callback) = 0;
+	virtual ForwardHandle RegisterOnBanIP(PluginId owner, OnBanIPFn callback) = 0;
+	virtual ForwardHandle RegisterOnUnbanIP(PluginId owner, OnUnbanIPFn callback) = 0;
+	virtual ForwardHandle RegisterOnClientPostAdminCheck(PluginId owner, OnClientPostAdminCheckFn callback) = 0;
+	virtual ForwardHandle RegisterOnAdminsReloaded(PluginId owner, OnAdminsReloadedFn callback) = 0;
+
+	virtual void UnregisterOnAddBan(ForwardHandle handle) = 0;
+	virtual void UnregisterOnBanIP(ForwardHandle handle) = 0;
+	virtual void UnregisterOnUnbanIP(ForwardHandle handle) = 0;
+	virtual void UnregisterOnClientPostAdminCheck(ForwardHandle handle) = 0;
+	virtual void UnregisterOnAdminsReloaded(ForwardHandle handle) = 0;
 };
 
 #endif // _INCLUDE_CS2ADMIN_FORWARDS_H_
