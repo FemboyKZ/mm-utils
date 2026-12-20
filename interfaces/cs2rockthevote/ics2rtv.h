@@ -54,6 +54,7 @@ public:
 	virtual int GetMapCount() = 0;
 
 	// Clean map name for `index` (the changelevel name, e.g. "de_dust2").
+	// An off-list workshop map may be its Steam title, with " (<id>)" on a clash: change to those by GetMapWorkshopId.
 	virtual const char *GetMapName(int index) = 0;
 
 	// Player-facing display label for `index` (e.g. "kz_grotto (T3, Linear)").
@@ -65,9 +66,9 @@ public:
 	// Clean name of the map currently running.
 	virtual const char *GetCurrentMap() = 0;
 
-	// The label !nominate shows for `index`, plain text with the KZ tiers. `disabled` is unused.
-	// Valid until the next call.
-	virtual const char *GetMapMenuLabel(int index, bool disabled) = 0;
+	// The label !nominate shows for `index`, plain text with the KZ tiers. Valid until the next call.
+	// Was (int, bool): old callers still pass the bool, which is ignored.
+	virtual const char *GetMapMenuLabel(int index) = 0;
 
 	// Cancels a running vote or a scheduled map change, for a caller whose own map change outranks it.
 	// The map keeps running and players are told. Does nothing when neither is under way.
