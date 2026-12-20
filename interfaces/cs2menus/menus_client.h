@@ -27,7 +27,7 @@ public:
 		return change;
 	}
 
-	// Call from Unload(). mm-cs2menus would otherwise keep lambdas that point into this plugin's unloaded code.
+	// Call from Unload(). Ends displays with our menu on screen; ones only in another plugin's history mm-cs2menus drops.
 	void Shutdown()
 	{
 		// meta clear unloads plugins without firing OnPluginUnload, so the cached pointer can already be a freed library.
@@ -37,7 +37,7 @@ public:
 			{
 				HideNotice(i);
 				// Ends the display and its whole history, whose end callbacks forget each menu.
-				if (!m_live[i].empty())
+				if (Owns(i, m_menus->GetActiveMenu(i)))
 				{
 					m_menus->CancelMenu(i);
 				}
@@ -98,10 +98,12 @@ public:
 		return menu;
 	}
 
-	// ICS2Menus::Update. The spec's onEnd replaces the one Show wrapped, so it is wrapped again.
+	// ICS2Menus::Update, only on a menu of ours. The spec's onEnd replaces the one Show wrapped, so it is wrapped again.
 	bool Update(MenuHandle menu, MenuSpec spec)
 	{
-		if (!m_menus)
+		const bool ours = std::any_of(std::begin(m_live), std::end(m_live), [menu](const std::vector<MenuHandle> &live)
+									  { return std::find(live.begin(), live.end(), menu) != live.end(); });
+		if (!m_menus || !ours)
 		{
 			return false;
 		}

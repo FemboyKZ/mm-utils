@@ -46,7 +46,7 @@ enum class MenuTone : uint8_t
 	Ok,
 	Warn,
 	Bad,
-	// A difficulty scale, easiest first.
+	// A difficulty scale, easiest first. Distinct only in cells: elsewhere Tier2, 5, 6, 9 look like Ok, Warn, Bad, Accent.
 	Tier1,
 	Tier2,
 	Tier3,
@@ -70,7 +70,7 @@ enum class MenuItemKind : int
 	Readout, // never picked, `sub` labels `text`
 	Heading, // a label over the items after it, never picked; the list and the grid draw it as a greyed row
 	Input,   // the input field: `text` what was typed, `sub` the placeholder, after typing a note at its end;
-	         // see BeginInput. Its click never closes the menu.
+			 // see BeginInput. Its click never closes the menu.
 	Toggle,  // `value` 0 or 1, flipped in place: onChange
 	Stepper, // `value` in [min, max] by `step`: onChange
 	Choice,  // `value` an index into `options`: onChange. An option's text after "\n" is a second line.
@@ -243,7 +243,7 @@ enum class MenuShow : int
 	Display, // in place of whatever the slot shows, its history ended
 	Push,    // on top of the slot's current menu, Back returns to it
 	Replace, // in place of the current menu, its history kept, on the player's page where it still has it,
-	         // else its selected item, else the same page number
+			 // else its selected item, else the same page number
 };
 
 // False on cancel, a click off the box and a newer dialog. Not called when the display ends first.
@@ -267,8 +267,8 @@ public:
 		return ShowFor(g_PLID, slot, spec, how);
 	}
 
-	// The whole spec in place, callbacks and onEnd included, its viewers keeping their page. `duration` is ignored.
-	// False once the menu is gone.
+	// The whole spec in place, callbacks and onEnd included, its viewer keeping their page. `duration` is ignored.
+	// False once the menu is gone. Only on your own menus: callbacks are dropped with the plugin that showed the menu.
 	virtual bool Update(MenuHandle menu, const MenuSpec &spec) = 0;
 
 	// Ends whatever display the slot has, any plugin's, history included: Cancelled.
@@ -292,8 +292,8 @@ public:
 		return ShowConfirmFor(g_PLID, slot, title, body, cancel, confirm, danger, std::move(onDone));
 	}
 
-	// The menu's input field shows `prompt` and `hint` while the plugin reads chat. Ends with EndInput, another menu,
-	// or a click in the window, which calls onCancel.
+	// The menu's input field shows `prompt` and `hint` while the plugin reads chat.
+	// Ends with EndInput, else onCancel: a click in the window, the close key, another menu or BeginInput, the display's end.
 	bool BeginInput(int slot, const char *prompt, const char *hint, MenuInputCancelFn onCancel)
 	{
 		return BeginInputFor(g_PLID, slot, prompt, hint, std::move(onCancel));
