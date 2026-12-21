@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <string>
 
-#define CS2ADMIN_INTERFACE "ICS2Admin002"
+#define CS2ADMIN_INTERFACE "ICS2Admin003"
 
-// Admin flag bits, mirrors SourceMod's admin flag letters a-z.
+// Admin flag bits, mirrors SourceMod's admin flag letters.
 enum CS2AdminFlag : uint32_t
 {
 	CS2ADMIN_FLAG_NONE = 0,
@@ -34,7 +34,7 @@ enum CS2AdminFlag : uint32_t
 	CS2ADMIN_FLAG_ROOT = (1 << 25),       // z - Root (all access)
 };
 
-// Config permission name to a flag bit. Takes flag names ("changemap") or a SourceMod letter a-z.
+// Config permission name to a flag bit. Takes flag names ("changemap") or a SourceMod letter, a-t or z.
 // Unknown input maps to root so a typo fails closed. Pass 0 yourself for "no flag".
 inline uint32_t ParseAdminFlagName(const std::string &name)
 {
@@ -123,13 +123,13 @@ inline uint32_t ParseAdminFlagName(const std::string &name)
 		return CS2ADMIN_FLAG_ROOT;
 	}
 
-	// Single SourceMod letter a-z: a=(1<<0) ... y=(1<<24), z=root.
+	// SourceMod has no u-y, z falls through to root.
 	if (name.size() == 1)
 	{
 		char c = static_cast<char>(std::tolower(static_cast<unsigned char>(name[0])));
-		if (c >= 'a' && c <= 'z')
+		if (c >= 'a' && c <= 't')
 		{
-			return (c == 'z') ? CS2ADMIN_FLAG_ROOT : (1u << (c - 'a'));
+			return 1u << (c - 'a');
 		}
 	}
 
@@ -144,7 +144,7 @@ public:
 	// Admin queries
 
 	// Check if a player in the given slot is an admin.
-	// Returns true if the player has any admin flags assigned.
+	// True for any admin entry, one with immunity alone and no flags included.
 	virtual bool IsAdmin(int slot) = 0;
 
 	// Get the raw admin flag bitmask for a player.
@@ -153,6 +153,7 @@ public:
 
 	// Check if a player has a specific admin flag.
 	// Root flag (z) always passes any single-flag check.
+	// A flag of 0 passes for root alone, in CanUseCommand it is open to everyone.
 	virtual bool HasFlag(int slot, uint32_t flag) = 0;
 
 	// Check if a player can use a specific command, considering
@@ -194,30 +195,31 @@ public:
 	virtual bool IsGagged(int slot) = 0;
 
 	// Programmatic admin actions
+	// False when nothing was done, like when a forward blocked it.
 
 	// Ban a player by slot. time = minutes (0 = permanent). adminSlot = -1 for console.
-	virtual void BanPlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
+	virtual bool BanPlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
 
 	// Kick a player by slot. adminSlot = -1 for console.
-	virtual void KickPlayer(int targetSlot, int adminSlot, const char *reason) = 0;
+	virtual bool KickPlayer(int targetSlot, int adminSlot, const char *reason) = 0;
 
 	// Mute a player (voice). time = minutes (0 = permanent). adminSlot = -1 for console.
-	virtual void MutePlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
+	virtual bool MutePlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
 
 	// Gag a player (chat). time = minutes (0 = permanent). adminSlot = -1 for console.
-	virtual void GagPlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
+	virtual bool GagPlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
 
 	// Silence a player (mute + gag). time = minutes (0 = permanent). adminSlot = -1 for console.
-	virtual void SilencePlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
+	virtual bool SilencePlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
 
 	// Remove voice mute from a player.
-	virtual void UnmutePlayer(int targetSlot, int adminSlot) = 0;
+	virtual bool UnmutePlayer(int targetSlot, int adminSlot) = 0;
 
 	// Remove chat gag from a player.
-	virtual void UngagPlayer(int targetSlot, int adminSlot) = 0;
+	virtual bool UngagPlayer(int targetSlot, int adminSlot) = 0;
 
 	// Remove silence (both mute + gag) from a player.
-	virtual void UnsilencePlayer(int targetSlot, int adminSlot) = 0;
+	virtual bool UnsilencePlayer(int targetSlot, int adminSlot) = 0;
 
 	// True while cs2admin keeps the player's chat line private, like a typed ban reason. Chat relays should skip it.
 	// Answers the same in any plugin's say hook.
