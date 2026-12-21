@@ -151,7 +151,7 @@ public:
 	// Returns 0 if the player is not an admin or the slot is invalid.
 	virtual uint32_t GetAdminFlags(int slot) = 0;
 
-	// Check if a player has a specific admin flag.
+	// Check if a player has a specific admin flag, any one of them for a mask.
 	// Root flag (z) always passes any single-flag check.
 	// A flag of 0 passes for root alone, in CanUseCommand it is open to everyone.
 	virtual bool HasFlag(int slot, uint32_t flag) = 0;
@@ -160,7 +160,7 @@ public:
 	// the full override chain (group overrides, global overrides, then default flag).
 	// commandName: the command without prefix, e.g. "ban".
 	// commandGroup: optional group name, e.g. "admin". Can be nullptr.
-	// defaultFlag: the default required flag if no override applies.
+	// defaultFlag: the default required flag if no override applies. A mask needs all its flags, as an override does.
 	virtual bool CanUseCommand(int slot, const char *commandName, const char *commandGroup, uint32_t defaultFlag) = 0;
 
 	// Get the immunity level of a player.
@@ -203,13 +203,13 @@ public:
 	// Kick a player by slot. adminSlot = -1 for console.
 	virtual bool KickPlayer(int targetSlot, int adminSlot, const char *reason) = 0;
 
-	// Mute a player (voice). time = minutes (0 = permanent). adminSlot = -1 for console.
+	// Mute a player (voice). time = minutes (0 = permanent, -1 = until they leave). adminSlot = -1 for console.
 	virtual bool MutePlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
 
-	// Gag a player (chat). time = minutes (0 = permanent). adminSlot = -1 for console.
+	// Gag a player (chat). time = minutes (0 = permanent, -1 = until they leave). adminSlot = -1 for console.
 	virtual bool GagPlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
 
-	// Silence a player (mute + gag). time = minutes (0 = permanent). adminSlot = -1 for console.
+	// Silence a player (mute + gag). time = minutes (0 = permanent, -1 = until they leave). adminSlot = -1 for console.
 	virtual bool SilencePlayer(int targetSlot, int adminSlot, int timeMinutes, const char *reason) = 0;
 
 	// Remove voice mute from a player.

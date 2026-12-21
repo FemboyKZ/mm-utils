@@ -44,6 +44,24 @@ namespace mmu
 			}
 		}
 
+		// 0/1 or false/true. Anything else keeps `out`, with a warning.
+		inline void ApplyBoolValue(const std::string &key, const std::string &value, bool &out)
+		{
+			const std::string v = str::ToLower(str::Trim(value));
+			if (v == "0" || v == "false")
+			{
+				out = false;
+			}
+			else if (v == "1" || v == "true")
+			{
+				out = true;
+			}
+			else
+			{
+				MMU_LOG_WARN("%s: '%s' isn't 0 or 1.\n", key.c_str(), value.c_str());
+			}
+		}
+
 		// No ChatPrefix, it needs chat_colors.cpp, which console-only plugins don't build.
 		struct GeneralBlock
 		{
@@ -208,7 +226,7 @@ namespace mmu
 		{
 			if (key == "enabled")
 			{
-				enabled = (value != "0");
+				ApplyBoolValue(key, value, enabled);
 				return true;
 			}
 			return ApplyDatabaseKey(db, key, value);
@@ -225,7 +243,7 @@ namespace mmu
 		{
 			if (key == "logtofile")
 			{
-				lg.toFile = (value != "0");
+				ApplyBoolValue(key, value, lg.toFile);
 			}
 			else if (key == "logretentiondays")
 			{

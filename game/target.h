@@ -85,7 +85,7 @@ namespace mmu
 			char *end = nullptr;
 			const long slot = std::strtol(digits, &end, 10);
 			TargetCandidate who;
-			if (end == digits || *end != '\0' || !connected(static_cast<int>(slot), who))
+			if (end == digits || *end != '\0' || slot < 0 || slot >= MAXPLAYERS || !connected(static_cast<int>(slot), who))
 			{
 				return -1;
 			}

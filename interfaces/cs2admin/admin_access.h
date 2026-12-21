@@ -70,12 +70,7 @@ namespace mmu
 		// Without mm-cs2admin nobody has immunity.
 		bool CanTarget(int callerSlot, int targetSlot) const
 		{
-			if (callerSlot < 0 || callerSlot == targetSlot || !m_bridge.Available() || m_bridge->HasFlag(callerSlot, CS2ADMIN_FLAG_ROOT))
-			{
-				return true;
-			}
-			int targetImm = m_bridge->GetAdminImmunity(targetSlot);
-			return targetImm <= 0 || m_bridge->GetAdminImmunity(callerSlot) > targetImm;
+			return !m_bridge.Available() || m_bridge->HasHigherImmunity(callerSlot, targetSlot);
 		}
 
 	private:

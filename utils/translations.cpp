@@ -87,9 +87,11 @@ namespace mmu
 		{
 			return;
 		}
-		for (const auto &entry : it)
+		for (const fs::directory_iterator end; !ec && it != end; it.increment(ec))
 		{
-			if (!entry.is_regular_file(ec))
+			const fs::directory_entry &entry = *it;
+			std::error_code entryEc;
+			if (!entry.is_regular_file(entryEc))
 			{
 				continue;
 			}

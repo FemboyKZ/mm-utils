@@ -202,12 +202,7 @@ namespace mmu
 	// Tagged server console line, colors stripped, exactly one trailing newline.
 	void ChatPrinter::ServerConsole(const char *text) const
 	{
-		std::string line = Stripped(text);
-		while (!line.empty() && line.back() == '\n')
-		{
-			line.pop_back();
-		}
-		META_CONPRINTF("%s\n", Tagged(line).c_str());
+		META_CONPRINTF("%s\n", Tagged(Stripped(text)).c_str());
 	}
 
 	void ChatPrinter::SendPrefixedToSlot(int slot, const char *text, bool addPrefix)

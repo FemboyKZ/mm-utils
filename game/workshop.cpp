@@ -95,8 +95,9 @@ namespace
 			return false;
 		}
 
-		for (const auto &entry : it)
+		for (const fs::directory_iterator end; !ec && it != end; it.increment(ec))
 		{
+			const fs::directory_entry &entry = *it;
 			std::error_code ec2;
 			if (!entry.is_regular_file(ec2))
 			{
@@ -179,9 +180,9 @@ namespace
 		}
 
 		std::error_code ec;
-		for (const auto &entry : fs::directory_iterator(fs::path(WorkshopRootAbs()) / "content" / "730", ec))
+		for (fs::directory_iterator it(fs::path(WorkshopRootAbs()) / "content" / "730", ec), end; !ec && it != end; it.increment(ec))
 		{
-			if (inFlight(entry.path().filename().string().c_str()))
+			if (inFlight(it->path().filename().string().c_str()))
 			{
 				return true;
 			}
