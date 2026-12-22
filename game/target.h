@@ -199,7 +199,8 @@ namespace mmu
 			{
 				continue;
 			}
-			const std::string name = str::ToLower(controller->GetPlayerName());
+			// RefreshScoreboardRow leaves a trailing space.
+			const std::string name = str::ToLower(str::Trim(controller->GetPlayerName()));
 			if (name == search)
 			{
 				exact.push_back(i);
