@@ -76,6 +76,11 @@ namespace mmu
 	inline bool ParseMapListLine(const std::string &rawLine, MapListEntry &out)
 	{
 		std::string line = str::Trim(rawLine);
+		// A file's first line can start with a UTF-8 byte order mark.
+		if (line.rfind("\xEF\xBB\xBF", 0) == 0)
+		{
+			line = str::Trim(line.substr(3));
+		}
 
 		if (line.empty() || line[0] == '#' || line[0] == '/' || line[0] == ';')
 		{

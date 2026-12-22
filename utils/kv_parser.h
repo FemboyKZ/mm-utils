@@ -73,6 +73,18 @@ namespace kv
 				continue;
 			}
 
+			// The UTF-8 byte order mark some Windows editors write.
+			if (ch == 0xEF && in.peek() == 0xBB)
+			{
+				in.get();
+				if (in.peek() == 0xBF)
+				{
+					in.get();
+					continue;
+				}
+				in.unget();
+			}
+
 			if (ch == '/')
 			{
 				int next = in.peek();
