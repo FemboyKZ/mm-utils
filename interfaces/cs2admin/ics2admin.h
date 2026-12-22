@@ -222,7 +222,7 @@ public:
 	virtual bool UnsilencePlayer(int targetSlot, int adminSlot) = 0;
 
 	// True while cs2admin keeps the player's chat line private, like a typed ban reason. Chat relays should skip it.
-	// Answers the same in any plugin's say hook.
+	// Answers the same in any plugin's say hook, but for a typed !rcon, !pm or !adminpass only once cs2admin's own hook has seen it.
 	virtual bool IsChatHidden(int slot) = 0;
 };
 
