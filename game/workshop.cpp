@@ -182,7 +182,9 @@ namespace
 		std::error_code ec;
 		for (fs::directory_iterator it(fs::path(WorkshopRootAbs()) / "content" / "730", ec), end; !ec && it != end; it.increment(ec))
 		{
-			if (inFlight(it->path().filename().string().c_str()))
+			// Not string(): on Windows it throws for a name outside the code page.
+			const std::u8string name = it->path().filename().u8string();
+			if (inFlight(reinterpret_cast<const char *>(name.c_str())))
 			{
 				return true;
 			}

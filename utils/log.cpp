@@ -107,6 +107,8 @@ namespace
 			return;
 		}
 
+		// Not string(): on Windows it throws for a name outside the code page.
+		const std::filesystem::path prefix = g_addonName;
 		auto cutoff = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * g_setup.retentionDays);
 		// increment(ec) and is_regular_file(ec): the throwing forms would end the server on a filesystem error.
 		for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
@@ -118,7 +120,7 @@ namespace
 				continue;
 			}
 			const auto &path = entry.path();
-			if (path.extension() != ".log" || path.stem().string().rfind(g_addonName, 0) != 0)
+			if (path.extension() != ".log" || path.stem().native().rfind(prefix.native(), 0) != 0)
 			{
 				continue;
 			}

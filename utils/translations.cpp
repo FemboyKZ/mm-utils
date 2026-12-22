@@ -95,13 +95,14 @@ namespace mmu
 			{
 				continue;
 			}
-			std::string name = entry.path().filename().string();
-			static const std::string suffix = ".phrases.txt";
+			// Not string(): on Windows it throws for a name outside the code page.
+			const fs::path::string_type name = entry.path().filename().native();
+			static const fs::path::string_type suffix = fs::path(".phrases.txt").native();
 			if (name.size() <= suffix.size() || name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0)
 			{
 				continue;
 			}
-			kv::LoadFile(entry.path().string(), PhraseHandler, this, true);
+			kv::LoadFile(entry.path(), PhraseHandler, this, true);
 		}
 	}
 

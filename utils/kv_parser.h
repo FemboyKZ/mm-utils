@@ -5,6 +5,7 @@
 
 #include "utils/log.h"
 
+#include <filesystem>
 #include <fstream>
 #include <istream>
 #include <string>
@@ -257,7 +258,7 @@ namespace kv
 	// Open `path` and parse each top-level "Root { ... }" body with `handler`.
 	// Every root is read, as Valve's KeyValues chains them as peers.
 	// Returns false if the file is missing or doesn't start with a braced root section.
-	inline bool LoadFile(const std::string &path, Handler handler, void *userdata, bool escapes = false)
+	inline bool LoadFile(const std::filesystem::path &path, Handler handler, void *userdata, bool escapes = false)
 	{
 		std::ifstream file(path);
 		if (!file.is_open())
