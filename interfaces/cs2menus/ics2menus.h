@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#define CS2MENUS_INTERFACE "ICS2Menus009"
+#define CS2MENUS_INTERFACE "ICS2Menus010"
 
 extern PluginId g_PLID;
 
@@ -113,13 +113,15 @@ struct MenuItem
 	// The menu opens on the page of the first selected item.
 	bool selected = false;
 	// Studio: in the control panel beside the preview, on every page. At most 18 buttons, and 4 sections as tabs.
+	// `sub` shows on a readout only.
 	bool control = false;
 	// Showcase and studio: of the three columns of a row. Columns: 1 half a line, 2 or more the whole line.
 	int span = 1;
 
 	// Grid, columns, showcase and studio.
-	std::string image; // an addon image class without "img-", e.g. "ak47"
-	std::string tint;  // the image washed in one of the addon's tints
+	// An addon image class without "img-", e.g. "ak47". Worn skins ("_medium", "_heavy") only draw in the showcase.
+	std::string image;
+	std::string tint; // the image washed in one of the addon's tints
 	std::string rarity;
 	std::string tag; // a short badge
 	std::string tagStyle;
@@ -156,7 +158,7 @@ struct MenuChip
 	std::string label;
 	std::vector<std::string> options; // after "\n" a second line
 	std::vector<MenuTone> tones;      // by option, Default past the end; only Ok, Warn and Bad show
-	std::vector<std::string> images;  // by option, an icon before its text
+	std::vector<std::string> images;  // by option, an icon before its text; no stickers or tints in the list
 	int selected = -1;
 	std::string value; // Note
 };
@@ -202,7 +204,9 @@ struct MenuSpec
 	std::vector<MenuChip> chips;     // at most 6
 	std::vector<MenuColumn> columns; // List, at most 6
 
-	std::string image; // the list and the grid beside the box, a showcase inside it, not the studio or the columns
+	// The list and the grid beside the box, a showcase inside it, not the studio or the columns.
+	// Worn skins not in the grid, stickers and tints not in the list.
+	std::string image;
 	MenuInfo info;
 	// Showcase and studio: the wide button under the buttons, and the small one before it. Item ids, "" for none.
 	std::string pinned;
@@ -279,8 +283,16 @@ public:
 	virtual void SuspendMenu(int slot) = 0;
 	virtual void ResumeMenu(int slot) = 0;
 	virtual MenuHandle GetActiveMenu(int slot) = 0;
-	// Another plugin's own menus own the slot's screen: its menu is cancelled and Show refused until cleared.
-	virtual void SetExternalBusy(int slot, bool busy) = 0;
+
+	// Another plugin's own menus own the slot's screen:
+	// its menu is cancelled and Show refused until every plugin that set it cleared it or unloaded, or the player leaves.
+	void SetExternalBusy(int slot, bool busy)
+	{
+		SetExternalBusyFor(g_PLID, slot, busy);
+	}
+
+	// Keeps 009's place for clients built with it.
+	virtual void SetExternalBusy009(int slot, bool busy) = 0;
 
 	// ---- On the slot's window, whatever menu is in it. False without one. ----
 
@@ -335,6 +347,7 @@ public:
 	virtual bool ShowNoticeFor(PluginId owner, int slot, const char *title, const char *text, const char *hint, float seconds,
 							   MenuNoticeFn onMouse1) = 0;
 	virtual void HideNoticeFor(PluginId owner, int slot) = 0;
+	virtual void SetExternalBusyFor(PluginId owner, int slot, bool busy) = 0;
 };
 
 #endif // _INCLUDE_ICS2MENUS_H_
