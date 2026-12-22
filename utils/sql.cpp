@@ -219,7 +219,11 @@ namespace mmu
 			m_shuttingDown = true;
 			if (m_conn)
 			{
-				m_conn->Destroy();
+				// Metamod's own shutdown doesn't tell when sql_mm unloads, and it took the connection along.
+				if (g_SMAPI && g_SMAPI->MetaFactory(SQLMM_INTERFACE, nullptr, nullptr) == m_sql)
+				{
+					m_conn->Destroy();
+				}
 				m_conn = nullptr;
 			}
 			m_pending.clear();

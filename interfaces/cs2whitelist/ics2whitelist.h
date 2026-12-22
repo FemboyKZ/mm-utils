@@ -42,10 +42,12 @@ public:
 	// Whitelist queries
 
 	// Returns true if the player in the given slot passes the whitelist check.
-	// Same check as on connect; returns true if whitelist is disabled or slot invalid.
+	// Same check as on connect, except that Steam and the listeners aren't asked again:
+	// a player they let in counts until the caches are cleared or an entry is removed, a group member for as long as Steam's last answer is kept.
+	// Returns true if whitelist is disabled or slot invalid.
 	virtual bool IsPlayerWhitelisted(int slot) const = 0;
 
-	// Returns true if the given raw entry string (SteamID or IP) is present in the in-memory whitelist.
+	// Returns true if the given raw entry string (SteamID, IP or the file's Steam group) is present in the in-memory whitelist.
 	// The entry is normalised before the lookup.
 	virtual bool IsEntryWhitelisted(const char *entry) const = 0;
 
@@ -71,11 +73,11 @@ public:
 
 	// Mutation
 
-	// Reload the whitelist file from disk (also clears both caches).
-	// Returns true on success.
+	// Reload the whitelist file from disk (also clears both caches), not the database.
+	// Returns true on success, otherwise the entries of the last load stay.
 	virtual bool ReloadFile() = 0;
 
-	// Add or remove an entry from the in-memory whitelist and persist to file/DB.
+	// Add or remove an entry from the in-memory whitelist and persist it: to the DB when it is on, else to the file.
 	// Returns true if the set was changed.
 	virtual bool AddEntry(const char *entry) = 0;
 	virtual bool RemoveEntry(const char *entry) = 0;
