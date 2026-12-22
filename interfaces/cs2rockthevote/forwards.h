@@ -26,7 +26,7 @@ static constexpr RTVForwardHandle kInvalidRTVForwardHandle = 0;
 using OnMapVoteStartFn = std::function<bool(bool isRTV)>;
 
 // Fired when a map vote finishes with a winning map.
-// winnerMap is the clean changelevel name.
+// winnerMap is ICS2RTV::GetMapName's: the clean changelevel name, but maybe the Steam title of an off-list workshop map.
 // Not fired when a vote ends with no result (tie/no-change).
 using OnMapVoteEndFn = std::function<void(const char *winnerMap, bool isRTV)>;
 

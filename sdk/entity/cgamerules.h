@@ -4,6 +4,7 @@
 #include "sdk/schema.h"
 #include "sdk/entity/cbaseentity.h"
 #include <entity2/entitysystem.h> // GameTime_t
+#include <networksystem/networkvar.h>
 
 // Layout/field names from CS2Fixes (src/cs2_sdk/entity/cgamerules.h).
 class CGameRules
@@ -21,6 +22,9 @@ public:
 	SCHEMA_FIELD(GameTime_t, m_fRoundStartTime)
 	SCHEMA_FIELD(GameTime_t, m_flRestartRoundTime)
 	SCHEMA_FIELD(int32, m_gamePhase)
+	SCHEMA_FIELD(bool, m_bWarmupPeriod)
+	// Seconds. The engine reads mp_roundtime* into it only when a round starts, and has 999 in warmup.
+	SCHEMA_FIELD(int32, m_iRoundTime)
 
 	// Offset only. A reader would invite treating this write-only fake as truth.
 	SCHEMA_FIELD_OFFSET_FN(m_bGameRestart)
@@ -34,7 +38,7 @@ public:
 	// The getters report resolution separately,
 	// because an unresolved field reads as 0 and cs2kz legitimately pins both start times to 0.
 
-	// Game time mp_timelimit counts from. Excludes warmup, and does not care when this plugin loaded.
+	// Game time mp_timelimit counts from, set again when warmup ends. The limit does not count in warmup.
 	bool GetGameStartTime(float &out)
 	{
 		if (m_flGameStartTime_Offset() <= 0)
@@ -63,6 +67,21 @@ public:
 			return false;
 		}
 		out = m_flRestartRoundTime().GetTime();
+		return true;
+	}
+
+	bool SetRoundTime(int32 seconds)
+	{
+		static const schema::Field chain("CGameRules", "__m_pChainEntity");
+		const int16_t offset = m_iRoundTime_Offset();
+		if (offset <= 0 || chain < 0)
+		{
+			return false;
+		}
+		const uintptr_t base = reinterpret_cast<uintptr_t>(this);
+		*reinterpret_cast<int32 *>(base + offset) = seconds;
+		NetworkStateChangedData changed(static_cast<uint32>(offset));
+		reinterpret_cast<CNetworkVarChainer *>(base + chain)->NetworkStateChanged(changed);
 		return true;
 	}
 

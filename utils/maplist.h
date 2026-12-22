@@ -71,7 +71,7 @@ namespace mmu
 		return less(a.c_str(), aEnd, b.c_str(), bEnd);
 	}
 
-	// Line is "mapname" or "displayname:workshopid". Returns false for blanks and comments.
+	// Line is "mapname" or "displayname:workshopid". Returns false for blanks, comments and an id without a name.
 	// Splits on the last colon, and only an all-digit tail counts as a workshop id.
 	inline bool ParseMapListLine(const std::string &rawLine, MapListEntry &out)
 	{
@@ -99,7 +99,7 @@ namespace mmu
 				out.workshopId = tail;
 				out.mapName = StripMapAnnotation(out.displayName);
 				out.isWorkshop = true;
-				return true;
+				return !out.mapName.empty();
 			}
 		}
 
